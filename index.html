@@ -40,6 +40,7 @@
           <div id="decor-layer" class="decor-layer"></div>
           <div id="dirt-layer" class="dirt-layer"></div>
           <div id="clutch-layer" class="clutch-layer"></div>
+          <svg id="tongue-layer" class="tongue-layer"></svg>
           <div id="fx-layer" class="fx-layer"></div>
 
           <!-- Frog 1 -->
@@ -111,16 +112,20 @@
         <!-- Live Habitat Report & Stage Tip -->
         <div id="habitat-report" class="habitat-report hidden"></div>
         <p id="stage-tip" class="tip-text">
-          Tip: Tap the pond to send your frog swimming, or tap the hill to call it onto land!
+          Tip: Tap the pond to send your frog swimming, or tap wild bugs to zap them with your tongue!
         </p>
       </section>
 
-      <!-- RIGHT: STATS + TANK CONTROLS -->
+      <!-- RIGHT: STATS, CHATTER LOG & TANK CONTROLS -->
       <aside class="side-panel">
         <!-- Frog Stats Card -->
         <div id="panel-stats" class="card hidden">
-          <h2>📊 Frog Health & Stats</h2>
+          <div class="stats-header">
+            <h2>📊 Frog Stats</h2>
+            <button id="btn-hat" class="small-btn hat-btn" title="Change Frog Hat">🎩 Hat</button>
+          </div>
           <div id="frog-stats-tabs" class="frog-tabs hidden"></div>
+          <div id="frog-mood-banner" class="mood-banner">😊 Feeling great!</div>
 
           <div class="stat-row">
             <label>❤️ Health <span><span id="val-health">100%</span> <span id="health-status" class="status-tag healthy">Healthy</span></span></label>
@@ -144,11 +149,16 @@
           </div>
         </div>
 
+        <!-- Speech History Card (Last 20 Messages) -->
+        <div id="panel-chatter" class="card hidden">
+          <h2>💬 Frog Chatter Log</h2>
+          <ul id="chatter-log" class="chatter-log"></ul>
+        </div>
+
         <!-- Habitat Controls Card -->
         <div id="panel-habitat" class="card">
           <h2>🛠️ Tank Controls</h2>
 
-          <!-- Initial Frog Boy/Girl Picker (Shown during setup) -->
           <div id="setup-gender-row" class="pill-row">
             <span class="pill-label">🐸 Frog 1:</span>
             <div class="pill-group" id="group-gender">
@@ -185,7 +195,6 @@
             </div>
           </div>
 
-          <!-- Sliders -->
           <div class="slider-group">
             <label for="slider-waterLevel">📏 Water Level <span id="lbl-waterLevel" class="slider-val">Not set</span></label>
             <input type="range" id="slider-waterLevel" min="0" max="4" step="1" value="2" />

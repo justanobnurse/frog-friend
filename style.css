@@ -133,7 +133,6 @@ body {
   pointer-events: none;
   transition: height 0.4s ease, clip-path 0.4s ease, background 0.4s ease;
 }
-
 .ground-low { height: 50px; clip-path: none; }
 .ground-medium { height: 82px; clip-path: none; }
 .ground-deep { height: 135px; clip-path: none; }
@@ -147,12 +146,13 @@ body {
 .sub-gravel { background: repeating-linear-gradient(90deg, #adb5bd 0px, #adb5bd 16px, #868e96 16px, #868e96 32px); border-top: 7px solid #ced4da; }
 .sub-sand { background: linear-gradient(180deg, #ffe066 0%, #f59f00 100%); border-top: 7px solid #ffec99; }
 
-/* ================= DECOR, DIRT & FX LAYERS ================= */
-.decor-layer, .dirt-layer, .clutch-layer, .fx-layer { position: absolute; inset: 0; pointer-events: none; }
+/* ================= DECOR, DIRT, TONGUE & FX LAYERS ================= */
+.decor-layer, .dirt-layer, .clutch-layer, .tongue-layer, .fx-layer { position: absolute; inset: 0; pointer-events: none; }
 .decor-layer { z-index: 4; }
 .clutch-layer { z-index: 4; }
 .dirt-layer { z-index: 6; }
-.fx-layer { z-index: 8; }
+.tongue-layer { z-index: 8; width: 100%; height: 100%; }
+.fx-layer { z-index: 9; }
 
 .decor-item {
   position: absolute;
@@ -197,11 +197,11 @@ body {
 .dirt-splotch.type-algae { background: radial-gradient(circle at 40% 40%, rgba(102, 168, 15, 0.65), rgba(43, 138, 62, 0.48)); }
 .dirt-splotch.type-slime { border-radius: 50%; background: radial-gradient(circle at 30% 30%, rgba(255, 255, 255, 0.78), rgba(200, 235, 215, 0.42)); }
 
-/* ================= WILD BUG VISITOR ================= */
+/* ================= WILD BUGS & FIREFLIES ================= */
 .wild-bug {
   position: absolute;
-  font-size: 1.75rem;
-  z-index: 9;
+  font-size: 1.85rem;
+  z-index: 10;
   cursor: pointer;
   pointer-events: auto;
   user-select: none;
@@ -212,6 +212,22 @@ body {
 @keyframes bugBuzz {
   0%, 100% { transform: translate(0, 0) rotate(-8deg); }
   50% { transform: translate(12px, -10px) rotate(8deg); }
+}
+
+.firefly {
+  position: absolute;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #ffe066;
+  box-shadow: 0 0 12px 4px rgba(255, 224, 102, 0.85);
+  animation: fireflyFloat 3.5s ease-in-out forwards;
+}
+@keyframes fireflyFloat {
+  0% { opacity: 0; transform: translate(0, 0); }
+  25% { opacity: 1; }
+  75% { opacity: 1; transform: translate(26px, -30px); }
+  100% { opacity: 0; transform: translate(-10px, -55px); }
 }
 
 /* ================= FROGS & ANIMATIONS ================= */
@@ -356,7 +372,26 @@ body {
 
 .side-panel { display: flex; flex-direction: column; gap: 14px; }
 .card { background: #f8f9fa; border-radius: 18px; padding: 14px 16px; border: 2px solid #e9ecef; }
-.card h2 { margin: 0 0 10px 0; font-size: 1.1rem; }
+.card h2 { margin: 0 0 10px 0; font-size: 1.08rem; }
+
+.stats-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; }
+.stats-header h2 { margin: 0; }
+.hat-btn { background: #fff3bf; border: 2px solid #ffd43b; color: #d9480f; padding: 4px 10px; font-size: 0.82rem; }
+.hat-btn:hover { background: #ffec99; }
+
+.mood-banner {
+  background: #ffffff;
+  border: 2px solid #e9ecef;
+  border-radius: 10px;
+  padding: 6px 10px;
+  font-size: 0.84rem;
+  font-weight: bold;
+  color: #495057;
+  margin-bottom: 10px;
+  text-align: center;
+}
+.mood-banner.mood-warn { background: #fff5f5; border-color: #ffa8a8; color: #c92a2a; }
+.mood-banner.mood-great { background: #ebfbee; border-color: #8ce99a; color: #2b8a3e; }
 
 .frog-tabs { display: flex; gap: 6px; margin-bottom: 10px; }
 .frog-tab-btn {
@@ -388,6 +423,32 @@ body {
 .bar-fill.bar-low { animation: lowPulse 0.9s ease-in-out infinite; }
 @keyframes lowPulse { 0%, 100% { filter: brightness(1); } 50% { filter: brightness(1.35); } }
 
+/* ================= SPEECH HISTORY LOG ================= */
+.chatter-log {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  max-height: 145px;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+.chatter-item {
+  background: #ffffff;
+  border: 1px solid #e9ecef;
+  border-radius: 10px;
+  padding: 5px 9px;
+  font-size: 0.79rem;
+  line-height: 1.3;
+  color: #343a40;
+}
+.chatter-item:first-child {
+  border-color: #ffd43b;
+  background: #fff9db;
+  font-weight: bold;
+}
+
 .pill-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 9px; }
 .pill-label { font-size: 0.84rem; font-weight: bold; white-space: nowrap; }
 .pill-group { display: flex; flex-wrap: wrap; gap: 5px; justify-content: flex-end; }
@@ -415,14 +476,12 @@ body {
 /* ================= EGG CLUTCH & FROGLET SWARM ================= */
 .clutch-item {
   position: absolute;
-  font-size: 1.5rem;
   animation: swimFloat 2.4s ease-in-out infinite;
   filter: drop-shadow(0 2px 3px rgba(0, 0, 0, 0.2));
 }
 
 .swarm-froglet {
   position: fixed;
-  font-size: 2.2rem;
   z-index: 9999;
   pointer-events: none;
   user-select: none;
@@ -432,85 +491,27 @@ body {
 }
 
 /* ================= DYNAMIC SVG FROG ANIMATIONS ================= */
-/* Gentle Breathing */
-.svg-breathe {
-  animation: frogBreathe 2.8s ease-in-out infinite;
-}
-@keyframes frogBreathe {
-  0%, 100% { transform: scale(1, 1); }
-  50% { transform: scale(1.03, 0.97); }
-}
+.svg-breathe { animation: frogBreathe 2.8s ease-in-out infinite; }
+@keyframes frogBreathe { 0%, 100% { transform: scale(1, 1); } 50% { transform: scale(1.03, 0.97); } }
 
-/* Pulsing Throat Sac */
-.svg-throat {
-  transform-box: fill-box;
-  transform-origin: center;
-  animation: throatPulse 1.9s ease-in-out infinite;
-}
-@keyframes throatPulse {
-  0%, 100% { transform: scale(1); }
-  50% { transform: scale(1.08, 1.12); }
-}
+.svg-throat { transform-box: fill-box; transform-origin: center; animation: throatPulse 1.9s ease-in-out infinite; }
+@keyframes throatPulse { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.08, 1.12); } }
 
-/* Automatic Blinking Eyelids */
-.svg-eyelid {
-  transform-box: fill-box;
-  transform-origin: top center;
-  animation: frogBlink 4.2s infinite;
-}
-@keyframes frogBlink {
-  0%, 92%, 100% { transform: scaleY(0); }
-  96% { transform: scaleY(1); }
-}
+.svg-eyelid { transform-box: fill-box; transform-origin: top center; animation: frogBlink 4.2s infinite; }
+@keyframes frogBlink { 0%, 92%, 100% { transform: scaleY(0); } 96% { transform: scaleY(1); } }
 
-/* Tadpole & Froglet Tail Swish */
-.svg-tail {
-  animation: tailSwish 0.75s ease-in-out infinite;
-}
-@keyframes tailSwish {
-  0%, 100% { transform: rotate(-10deg); }
-  50% { transform: rotate(12deg); }
-}
+.svg-tail { animation: tailSwish 0.75s ease-in-out infinite; }
+@keyframes tailSwish { 0%, 100% { transform: rotate(-10deg); } 50% { transform: rotate(12deg); } }
 
-/* Egg Embryo Gentle Pulse */
-.svg-embryo {
-  transform-box: fill-box;
-  transform-origin: center;
-  animation: embryoWiggle 2.2s ease-in-out infinite;
-}
-@keyframes embryoWiggle {
-  0%, 100% { transform: scale(1) translate(0, 0); }
-  50% { transform: scale(1.08) translate(1px, -1px); }
-}
+.svg-embryo { transform-box: fill-box; transform-origin: center; animation: embryoWiggle 2.2s ease-in-out infinite; }
+@keyframes embryoWiggle { 0%, 100% { transform: scale(1) translate(0, 0); } 50% { transform: scale(1.08) translate(1px, -1px); } }
 
-/* Mid-Air Jumping Leg Stretch! */
-.frog-container.hop .svg-leg-left {
-  animation: legJumpLeft 0.45s ease;
-}
-.frog-container.hop .svg-leg-right {
-  animation: legJumpRight 0.45s ease;
-}
-@keyframes legJumpLeft {
-  0%, 100% { transform: rotate(0deg); }
-  45% { transform: rotate(-38deg) translate(-4px, 10px); }
-}
-@keyframes legJumpRight {
-  0%, 100% { transform: rotate(0deg); }
-  45% { transform: rotate(38deg) translate(4px, 10px); }
-}
+.frog-container.hop .svg-leg-left { animation: legJumpLeft 0.45s ease; }
+.frog-container.hop .svg-leg-right { animation: legJumpRight 0.45s ease; }
+@keyframes legJumpLeft { 0%, 100% { transform: rotate(0deg); } 45% { transform: rotate(-38deg) translate(-4px, 10px); } }
+@keyframes legJumpRight { 0%, 100% { transform: rotate(0deg); } 45% { transform: rotate(38deg) translate(4px, 10px); } }
 
-/* Swimming Leg Kicks! */
-.frog-container.floating .svg-leg-left {
-  animation: swimKickLeft 1.1s ease-in-out infinite;
-}
-.frog-container.floating .svg-leg-right {
-  animation: swimKickRight 1.1s ease-in-out infinite;
-}
-@keyframes swimKickLeft {
-  0%, 100% { transform: rotate(0deg); }
-  50% { transform: rotate(-32deg) translateY(8px); }
-}
-@keyframes swimKickRight {
-  0%, 100% { transform: rotate(0deg); }
-  50% { transform: rotate(32deg) translateY(8px); }
-}
+.frog-container.floating .svg-leg-left { animation: swimKickLeft 1.1s ease-in-out infinite; }
+.frog-container.floating .svg-leg-right { animation: swimKickRight 1.1s ease-in-out infinite; }
+@keyframes swimKickLeft { 0%, 100% { transform: rotate(0deg); } 50% { transform: rotate(-32deg) translateY(8px); } }
+@keyframes swimKickRight { 0%, 100% { transform: rotate(0deg); } 50% { transform: rotate(32deg) translateY(8px); } }

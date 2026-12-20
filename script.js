@@ -1,9 +1,10 @@
 // =========================================================
-// SCRIPT.JS — PER-FROG STATS, SWIMMING, BURROWING & SWARM
+// SCRIPT.JS — PER-FROG STATS, TONGUE ZAP, CHATTER LOG & SWARM
 // =========================================================
 
 const getRandomLine = (arr) => arr[Math.floor(Math.random() * arr.length)];
 const clamp = (val) => Math.max(0, Math.min(100, val));
+const HAT_CYCLE = ["", "crown", "shades", "party", "flower"];
 
 function createFrog(name, gender, x = 22) {
   const lower = name.toLowerCase();
@@ -21,11 +22,13 @@ const DEFAULT_STATE = {
   frogs: [createFrog("Pip", "boy", 22)],
   selectedFrog: 0,
   clutch: null,
+  nextClutchAt: 0,
   started: false,
   alive: true,
   deathReason: "",
   muted: false,
   dirtSpots: [],
+  speechHistory: [],
   habitat: {
     waterType: "",
     substrate: "",
@@ -54,13 +57,32 @@ const substrateLayer = document.getElementById("substrate-layer");
 const decorLayer = document.getElementById("decor-layer");
 const dirtLayer = document.getElementById("dirt-layer");
 const clutchLayer = document.getElementById("clutch-layer");
+const tongueLayer = document.getElementById("tongue-layer");
 const fxLayer = document.getElementById("fx-layer");
 const frogEls = [
   { container: document.getElementById("frog-container"), art: document.getElementById("frog-art") },
   { container: document.getElementById("frog2-container"), art: document.getElementById("frog2-art") }
 ];
 const msgBubble = document.getElementById("message-bubble");
-const showMessage = (text) => { msgBubble.textContent = text; };
+const chatterLogEl = document.getElementById("chatter-log");
+
+// --- MESSAGE BUBBLE + 20-ITEM SPEECH HISTORY ---
+function showMessage(text) {
+  msgBubble.textContent = text;
+  if (!state.started) return;
+  if (state.speechHistory[0] !== text) {
+    state.speechHistory.unshift(text);
+    if (state.speechHistory.length > 20) state.speechHistory.pop();
+    renderChatterLog();
+  }
+}
+
+function renderChatterLog() {
+  if (!chatterLogEl) return;
+  chatterLogEl.innerHTML = state.speechHistory
+    .map(line => `<li class="chatter-item">${line}</li>`)
+    .join("");
+}
 
 function spawnFX(emoji, count = 3, xPct = null) {
   for (let i = 0; i < count; i++) {
@@ -82,7 +104,87 @@ function getFrogMood(idx) {
   return "happy";
 }
 
-// Froglets & adults can swim in the pond OR hop on the hill!
+function getMoodStatusText(idx) {
+  const f = state.frogs[idx];
+  if (!f) return { text: "😊 Happy", cls: "" };
+  if (Date.now() < angryUntil[idx]) return { text: "😡 Grumpy! Leave me alone!", cls: "mood-warn" };
+  if (f.health < 45) return { text: "🤒 Sick! Check habitat issues", cls: "mood-warn" };
+  if (f.hunger < 30) return { text: "🍽️ Hangry! Wants snacks!", cls: "mood-warn" };
+  if (f.humidity < 30) return { text: "🏜️ Crispy & dry! Needs mist!", cls: "mood-warn" };
+  if (state.dirtSpots.length >= 10) return { text: "🧼 Grossed out by tank grime", cls: "mood-warn" };
+  if (isSpotInWater(f.x)) return { text: "🏊 Chilling in the pond spa", cls: "mood-great" };
+  if (f.burrowed) return { text: "⛰️ Cozy & burrowed in the hill", cls: "mood-great" };
+  if (f.health >= 80 && f.happiness >= 75) return { text: "✨ Thriving & super happy!", cls: "mood-great" };
+  return { text: "😊 Content & exploring", cls: "" };
+}
+
+// --- STRETCHY PINK TONGUE ANIMATION ---
+function shootTongue(idx, targetX, targetY, onCatch) {
+  const f = state.frogs[idx];
+  if (!f || f.stage < 2) { if (onCatch) onCatch(); return; }
+
+  const tankRect = tankEl.getBoundingClientRect();
+  const frogRect = frogEls[idx].container.getBoundingClientRect();
+  const startX = (frogRect.left + frogRect.width / 2) - tankRect.left;
+  const startY = (frogRect.top + frogRect.height * 0.45) - tankRect.top;
+
+  // Turn frog toward the bug
+  frogEls[idx].art.classList.toggle("facing-left", targetX < startX);
+
+  const ns = "http://www.w3.org/2000/svg";
+  const line = document.createElementNS(ns, "line");
+  line.setAttribute("x1", startX);
+  line.setAttribute("y1", startY);
+  line.setAttribute("x2", startX);
+  line.setAttribute("y2", startY);
+  line.setAttribute("stroke", "#ff6b9d");
+  line.setAttribute("stroke-width", "9");
+  line.setAttribute("stroke-linecap", "round");
+
+  const tip = document.createElementNS(ns, "circle");
+  tip.setAttribute("cx", startX);
+  tip.setAttribute("cy", startY);
+  tip.setAttribute("r", "7");
+  tip.setAttribute("fill", "#ff85b3");
+
+  tongueLayer.appendChild(line);
+  tongueLayer.appendChild(tip);
+
+  const startTime = performance.now();
+  const extendMs = 150;
+  const retractMs = 170;
+  let caught = false;
+
+  function animate(now) {
+    const elapsed = now - startTime;
+    let progress = 0;
+
+    if (elapsed < extendMs) {
+      progress = elapsed / extendMs;
+    } else if (elapsed < extendMs + retractMs) {
+      if (!caught) {
+        caught = true;
+        if (onCatch) onCatch();
+      }
+      progress = 1 - ((elapsed - extendMs) / retractMs);
+    } else {
+      line.remove();
+      tip.remove();
+      return;
+    }
+
+    const curX = startX + (targetX - startX) * progress;
+    const curY = startY + (targetY - startY) * progress;
+    line.setAttribute("x2", curX);
+    line.setAttribute("y2", curY);
+    tip.setAttribute("cx", curX);
+    tip.setAttribute("cy", curY);
+    requestAnimationFrame(animate);
+  }
+  requestAnimationFrame(animate);
+}
+
+// --- MOVEMENT HELPERS ---
 function getZoneRange(frog, wantSwim = false) {
   const isAq = STAGES[frog.stage].needsAquatic;
   if (state.habitat.groundLevel === "slope") {
@@ -156,6 +258,17 @@ document.getElementById("btn-confirm-add-frog").addEventListener("click", () => 
   updateUI();
 });
 
+// Dress-Up Hat Cycler
+document.getElementById("btn-hat").addEventListener("click", () => {
+  const f = state.frogs[state.selectedFrog];
+  if (!f) return;
+  const nextIdx = (HAT_CYCLE.indexOf(f.hat) + 1) % HAT_CYCLE.length;
+  f.hat = HAT_CYCLE[nextIdx];
+  playSound(560, "triangle", 0.12);
+  if (f.hat) showMessage(`${f.name}: "${getRandomLine(SPEECH_LINES.hatReaction)}"`);
+  updateUI();
+});
+
 // --- REALISTIC GROWTH (Per Frog) ---
 function growFrog(idx, amount) {
   const f = state.frogs[idx];
@@ -175,7 +288,7 @@ function growFrog(idx, amount) {
   }
 }
 
-// --- CARE ACTIONS (No Spam Exploits!) ---
+// --- CARE ACTIONS ---
 document.getElementById("btn-feed").addEventListener("click", () => {
   if (!state.started || !state.alive) return;
 
@@ -203,12 +316,25 @@ document.getElementById("btn-feed").addEventListener("click", () => {
       foodEl.style.left = foodX + "%";
       foodEl.style.bottom = "540px";
       fxLayer.appendChild(foodEl);
-      requestAnimationFrame(() => {
-        foodEl.style.bottom = isAq ? (110 + Math.random() * 60) + "px" : (getGroundHeightAt(foodX) + 6) + "px";
-      });
+      const landBottom = isAq ? (110 + Math.random() * 60) : (getGroundHeightAt(foodX) + 6);
+      requestAnimationFrame(() => { foodEl.style.bottom = landBottom + "px"; });
+
       f.burrowed = false;
       moveFrog(idx, foodX);
-      setTimeout(() => { foodEl.remove(); spawnFX("😋", 2, foodX); }, 1000);
+
+      setTimeout(() => {
+        if (!isAq) {
+          const rect = tankEl.getBoundingClientRect();
+          const fRect = foodEl.getBoundingClientRect();
+          shootTongue(idx, (fRect.left + fRect.width / 2) - rect.left, (fRect.top + fRect.height / 2) - rect.top, () => {
+            foodEl.remove();
+            spawnFX("😋", 2, foodX);
+          });
+        } else {
+          foodEl.remove();
+          spawnFX("😋", 2, foodX);
+        }
+      }, 850);
     }
 
     const wasHungry = f.hunger < 80;
@@ -217,7 +343,7 @@ document.getElementById("btn-feed").addEventListener("click", () => {
       f.happiness = clamp(f.happiness + 4);
       if (wasHungry) growFrog(idx, 4);
       updateUI();
-    }, f.stage > 0 ? 1000 : 100);
+    }, f.stage > 0 ? 1050 : 100);
   });
 
   if (anyFed) {
@@ -367,6 +493,7 @@ function updateUI() {
   renderDecorToggles();
   renderDirt();
   renderClutch();
+  renderChatterLog();
 
   document.getElementById("setup-gender-row").classList.toggle("hidden", state.started);
   const startBtn = document.getElementById("btn-start-game");
@@ -376,6 +503,7 @@ function updateUI() {
   startBtn.textContent = ready ? "🥚 Place Egg & Start!" : "Set all tank controls to start";
 
   document.getElementById("panel-stats").classList.toggle("hidden", !state.started);
+  document.getElementById("panel-chatter").classList.toggle("hidden", !state.started);
   document.getElementById("habitat-report").classList.toggle("hidden", !state.started);
   document.getElementById("actions-bar").classList.toggle("disabled-bar", !state.started || !state.alive);
   document.getElementById("btn-trick").disabled = !state.started || !state.alive;
@@ -422,7 +550,7 @@ function updateUI() {
     document.getElementById("frog2-gender-icon").textContent = state.frogs[1].gender === "girl" ? "♀️" : "♂️";
   }
 
-  // Stats Switcher Tabs
+  // Stats Switcher Tabs & Live Mood Banner
   const tabsEl = document.getElementById("frog-stats-tabs");
   tabsEl.classList.toggle("hidden", !hasF2);
   if (hasF2) {
@@ -436,6 +564,11 @@ function updateUI() {
       tabsEl.appendChild(btn);
     });
   }
+
+  const moodInfo = getMoodStatusText(activeIdx);
+  const moodEl = document.getElementById("frog-mood-banner");
+  moodEl.textContent = moodInfo.text;
+  moodEl.className = `mood-banner ${moodInfo.cls}`.trim();
 
   // Active Frog Stage, Labels & Stat Bars
   if (state.started) {
@@ -485,6 +618,7 @@ function loadState() {
     ...parsed,
     frogs: Array.isArray(parsed.frogs) && parsed.frogs.length ? parsed.frogs : structuredClone(DEFAULT_STATE.frogs),
     dirtSpots: Array.isArray(parsed.dirtSpots) ? parsed.dirtSpots : [],
+    speechHistory: Array.isArray(parsed.speechHistory) ? parsed.speechHistory : [],
     habitat: { ...DEFAULT_STATE.habitat, ...(parsed.habitat || {}), decorPositions: (parsed.habitat && parsed.habitat.decorPositions) || {} }
   };
 }
@@ -501,7 +635,7 @@ document.getElementById("reset-btn").addEventListener("click", () => { if (confi
 document.getElementById("btn-try-again").addEventListener("click", resetGame);
 document.getElementById("mute-btn").addEventListener("click", () => { state.muted = !state.muted; updateUI(); });
 
-// --- MAIN GAME LOOP (Every 3 seconds — Independent Per-Frog Simulation) ---
+// --- MAIN GAME LOOP (Every 3 seconds) ---
 setInterval(() => {
   if (!state.started || !state.alive) return;
   const h = state.habitat;
@@ -511,8 +645,6 @@ setInterval(() => {
     const inWater = isSpotInWater(f.x);
 
     f.hunger = clamp(f.hunger - (0.9 + f.stage * 0.3));
-
-    // Swimming hydrates the frog! Burrowing slows down drying!
     if (inWater) {
       f.humidity = clamp(f.humidity + 2.5);
     } else {
@@ -562,9 +694,19 @@ setInterval(() => {
     }
   }
 
-  // Occasional Wild Bug Visitor!
-  if (Math.random() < 0.12 && !fxLayer.querySelector(".wild-bug") && state.frogs.some(f => f.stage >= 2)) {
+  // Occasional Wild Bug Visitor (Click to zap with tongue!)
+  if (Math.random() < 0.16 && !fxLayer.querySelector(".wild-bug") && state.frogs.some(f => f.stage >= 2)) {
     spawnWildBug();
+  }
+
+  // Magical Fireflies in Dim / Dark Light!
+  if ((h.light === "dark" || h.light === "dim") && Math.random() < 0.45) {
+    const ff = document.createElement("div");
+    ff.className = "firefly";
+    ff.style.left = (10 + Math.random() * 80) + "%";
+    ff.style.bottom = (180 + Math.random() * 300) + "px";
+    fxLayer.appendChild(ff);
+    setTimeout(() => ff.remove(), 3500);
   }
 
   if (h.waterTemp === "boiling" && h.waterLevel !== "none") spawnFX("♨️", 2);
@@ -574,35 +716,46 @@ setInterval(() => {
   updateUI();
 }, 3000);
 
-// --- WILD BUG VISITOR (Interactive Free Snack!) ---
+// --- WILD BUG VISITOR (Selected Frog Zaps It With Its Tongue!) ---
 function spawnWildBug() {
   const bug = document.createElement("div");
   bug.className = "wild-bug";
   bug.textContent = Math.random() < 0.5 ? "🪰" : "🦋";
-  const bx = 48 + Math.random() * 40;
+  const bx = 42 + Math.random() * 46;
   bug.style.left = bx + "%";
-  bug.style.bottom = (260 + Math.random() * 160) + "px";
-  bug.title = "Tap to feed a frog!";
+  bug.style.bottom = (260 + Math.random() * 190) + "px";
+  bug.title = "Tap to zap with your frog's tongue!";
 
   bug.addEventListener("click", (e) => {
     e.stopPropagation();
-    bug.remove();
-    const idx = state.frogs.findIndex(f => f.stage >= 2);
+    // Use selected frog if it has legs/tongue, otherwise pick the other frog
+    let idx = state.selectedFrog;
+    if (!state.frogs[idx] || state.frogs[idx].stage < 2) {
+      idx = state.frogs.findIndex(f => f.stage >= 2);
+    }
     if (idx === -1) return;
+
     const f = state.frogs[idx];
     f.burrowed = false;
-    moveFrog(idx, bx);
-    f.hunger = clamp(f.hunger + 12);
-    f.happiness = clamp(f.happiness + 8);
+
+    const tankRect = tankEl.getBoundingClientRect();
+    const bugRect = bug.getBoundingClientRect();
+    const targetX = (bugRect.left + bugRect.width / 2) - tankRect.left;
+    const targetY = (bugRect.top + bugRect.height / 2) - tankRect.top;
+
     playSound(640, "triangle", 0.14);
-    spawnFX("👅", 1, bx);
-    spawnFX("😋", 2, bx);
-    showMessage(`${f.name}: "${getRandomLine(SPEECH_LINES.wildBug)}"`);
-    updateUI();
+    shootTongue(idx, targetX, targetY, () => {
+      bug.remove();
+      f.hunger = clamp(f.hunger + 14);
+      f.happiness = clamp(f.happiness + 8);
+      spawnFX("😋", 2, bx);
+      showMessage(`${f.name}: "${getRandomLine(SPEECH_LINES.wildBug)}"`);
+      updateUI();
+    });
   });
 
   fxLayer.appendChild(bug);
-  setTimeout(() => { if (bug.parentNode) bug.remove(); }, 7500);
+  setTimeout(() => { if (bug.parentNode) bug.remove(); }, 8500);
 }
 
 // --- INTERACTIONS, SWIMMING, HILL BURROWING & TRICKS ---
@@ -616,7 +769,6 @@ tankEl.addEventListener("click", (e) => {
 
   state.frogs.forEach((f, idx) => {
     if (f.stage === 0) return;
-    // Tadpoles stay in water; Froglets/Adults can go anywhere (including swimming!)
     if (STAGES[f.stage].needsAquatic && !tappedWater) return;
     f.burrowed = false;
     moveFrog(idx, Math.max(10, Math.min(90, tapX + idx * 8)));
@@ -677,7 +829,7 @@ function handleFrogPoke(idx) {
 frogEls[0].container.addEventListener("click", (e) => { e.stopPropagation(); handleFrogPoke(0); });
 frogEls[1].container.addEventListener("click", (e) => { e.stopPropagation(); handleFrogPoke(1); });
 
-// Autonomous Roaming: Swim in Pond OR Hop & Burrow on the Hill!
+// Autonomous Roaming
 setInterval(() => {
   if (!state.started || !state.alive) return;
   const canDig = state.habitat.substrate === "soil" || state.habitat.substrate === "moss";
@@ -688,19 +840,13 @@ setInterval(() => {
     const roll = Math.random();
 
     if (isLand && canDig && !isSpotInWater(f.x) && roll < 0.24) {
-      // Burrow right into the dirt on the hill!
       f.burrowed = true;
-      if (idx === state.selectedFrog) {
-        showMessage(`${f.name}: "${getRandomLine(SPEECH_LINES.burrowing)}"`);
-      }
+      if (idx === state.selectedFrog) showMessage(`${f.name}: "${getRandomLine(SPEECH_LINES.burrowing)}"`);
     } else if (isLand && state.habitat.groundLevel === "slope" && state.habitat.waterLevel !== "none" && roll > 0.78) {
-      // Go for a voluntary swim in the pond!
       f.burrowed = false;
       const [minX, maxX] = getZoneRange(f, true);
       moveFrog(idx, minX + Math.random() * (maxX - minX));
-      if (idx === state.selectedFrog) {
-        showMessage(`${f.name}: "${getRandomLine(SPEECH_LINES.swimming)}"`);
-      }
+      if (idx === state.selectedFrog) showMessage(`${f.name}: "${getRandomLine(SPEECH_LINES.swimming)}"`);
     } else {
       f.burrowed = false;
       const [minX, maxX] = getZoneRange(f, false);
@@ -761,15 +907,16 @@ function renameFrog(idx) {
   if (!newName || !newName.trim()) return;
   f.name = newName.trim().slice(0, 16);
   const lower = f.name.toLowerCase();
-  f.hat = (lower.includes("king") || lower.includes("queen")) ? "crown" : (lower.includes("cool") || lower.includes("rad")) ? "shades" : "";
-  showMessage(f.hat === "crown" ? `👑 All hail ${f.name}, Royalty of the Tank!` : f.hat === "shades" ? `🕶️ ${f.name} is looking way too cool!` : `Say hello to ${f.name}! 🍅`);
+  if (lower.includes("king") || lower.includes("queen")) f.hat = "crown";
+  else if (lower.includes("cool") || lower.includes("rad")) f.hat = "shades";
+  showMessage(`Say hello to ${f.name}! 🍅`);
   playSound(520, "triangle", 0.14);
   updateUI();
 }
 document.getElementById("name-btn").addEventListener("click", () => renameFrog(0));
 document.getElementById("name-btn-2").addEventListener("click", () => renameFrog(1));
 
-// Periodic Chatter
+// Periodic Chatter (Directly Tied to Selected Frog's Stats!)
 setInterval(() => {
   if (!state.started || !state.alive) return;
   const f = state.frogs[state.selectedFrog] || state.frogs[0];
@@ -777,10 +924,13 @@ setInterval(() => {
   if (state.dirtSpots.length >= 10) return showMessage(`${f.name}: "${getRandomLine(SPEECH_LINES.dirty)}"`);
   if (f.humidity < 35) return showMessage(`${f.name}: "${getRandomLine(SPEECH_LINES.dry)}"`);
   if (f.hunger < 35) return showMessage(`${f.name}: "${getRandomLine(SPEECH_LINES.hungry)}"`);
-  if (state.frogs.length > 1 && Math.random() < 0.35) {
+  if (f.health >= 85 && f.happiness >= 80 && Math.random() < 0.25) {
+    return showMessage(`${f.name}: "${getRandomLine(SPEECH_LINES.thriving)}"`);
+  }
+  if (state.frogs.length > 1 && Math.random() < 0.32) {
     return showMessage(getRandomLine(SPEECH_LINES.twoFrogs).replace("{f1}", state.frogs[0].name).replace("{f2}", state.frogs[1].name));
   }
-  if (f.stage >= 1 && Math.random() < 0.35) return doSillyTrick();
+  if (f.stage >= 1 && Math.random() < 0.3) return doSillyTrick();
   showMessage(`${f.name}: "${getRandomLine(SPEECH_LINES.idle[f.stage])}"`);
 }, 8000);
 
@@ -811,7 +961,7 @@ decorLayer.addEventListener("click", (e) => {
 });
 
 // =========================================================
-// BREEDING CLUTCH & HILARIOUS FROGLET SCREEN SWARM
+// BREEDING CLUTCH (RARE!) & HILARIOUS FROGLET SCREEN SWARM
 // =========================================================
 function renderClutch() {
   clutchLayer.innerHTML = "";
@@ -832,12 +982,13 @@ function renderClutch() {
 function updateClutchTick() {
   if (state.frogs.length < 2) return;
   const [f1, f2] = state.frogs;
-  if (f1.health < 65 || f2.health < 65) return;
+  if (f1.health < 70 || f2.health < 70) return;
 
   const isPair = f1.gender !== f2.gender;
   const bothAdults = f1.stage === 4 && f2.stage === 4;
 
-  if (!state.clutch && isPair && bothAdults && Math.random() < 0.14) {
+  // Much less frequent: 3% chance per tick + 3-minute cooldown after each swarm
+  if (!state.clutch && isPair && bothAdults && Date.now() > (state.nextClutchAt || 0) && Math.random() < 0.03) {
     state.clutch = { stage: 0, progress: 0 };
     playSound(660, "triangle", 0.2);
     spawnFX("❤️", 5, 22);
@@ -846,7 +997,7 @@ function updateClutchTick() {
   }
 
   if (!state.clutch) return;
-  state.clutch.progress += 14;
+  state.clutch.progress += 10;
 
   if (state.clutch.progress >= 100) {
     if (state.clutch.stage === 0) {
@@ -856,6 +1007,7 @@ function updateClutchTick() {
       showMessage("The bonus eggs hatched into a swarm of tiny tadpoles!");
     } else {
       state.clutch = null;
+      state.nextClutchAt = Date.now() + 180000; // 3-minute cooldown
       launchFrogletSwarm();
     }
   }

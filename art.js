@@ -72,7 +72,7 @@ function getFrogSVG(stageIndex, mood = "happy", hat = "", gender = "boy") {
     return cheeks + mouth + extras;
   };
 
-  // Secret Hats
+  // Hats & Accessories
   const getHat = (cx, topY) => {
     if (hat === "crown") {
       return `<polygon points="${cx - 15},${topY + 9} ${cx - 11},${topY - 6} ${cx - 3},${topY + 2} ${cx},${topY - 10} ${cx + 3},${topY + 2} ${cx + 11},${topY - 6} ${cx + 15},${topY + 9}" fill="#ffd43b" stroke="#e67700" stroke-width="2.2"/>`;
@@ -82,6 +82,19 @@ function getFrogSVG(stageIndex, mood = "happy", hat = "", gender = "boy") {
         <rect x="${cx - 28}" y="${topY + 13}" width="22" height="12" rx="3" fill="#212529"/>
         <rect x="${cx + 6}" y="${topY + 13}" width="22" height="12" rx="3" fill="#212529"/>
         <line x1="${cx - 6}" y1="${topY + 19}" x2="${cx + 6}" y2="${topY + 19}" stroke="#212529" stroke-width="3"/>`;
+    }
+    if (hat === "party") {
+      return `
+        <polygon points="${cx - 14},${topY + 9} ${cx},${topY - 16} ${cx + 14},${topY + 9}" fill="#ae3ec9" stroke="#7048e8" stroke-width="2"/>
+        <circle cx="${cx}" cy="${topY - 17}" r="4" fill="#ffd43b"/>`;
+    }
+    if (hat === "flower") {
+      return `
+        <circle cx="${cx - 14}" cy="${topY + 2}" r="5" fill="#ff8787"/>
+        <circle cx="${cx - 6}" cy="${topY + 2}" r="5" fill="#ff8787"/>
+        <circle cx="${cx - 10}" cy="${topY - 2}" r="5" fill="#ff8787"/>
+        <circle cx="${cx - 10}" cy="${topY + 6}" r="5" fill="#ff8787"/>
+        <circle cx="${cx - 10}" cy="${topY + 2}" r="3.5" fill="#ffd43b"/>`;
     }
     return "";
   };
