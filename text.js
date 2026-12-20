@@ -1,45 +1,13 @@
-// --- GAME TEXT, STAGES & SPEECH LINES ---
+// =========================================================
+// TEXT.JS — STAGES, CONTROLS, DECOR & HILARIOUS SPEECH
+// =========================================================
+
 const STAGES = [
-  {
-    name: "Egg",
-    needsAquatic: true,
-    feedLabel: "Warm Water",
-    mistLabel: "Fresh Water",
-    playLabel: "Sing Gently",
-    tip: "Eggs need calm, warm freshwater (Moderate or Full level). Saltwater or extreme temperatures will hurt them!"
-  },
-  {
-    name: "Tadpole",
-    needsAquatic: true,
-    feedLabel: "Algae Flakes",
-    mistLabel: "Bubbles",
-    playLabel: "Watch Swim",
-    tip: "Tadpoles swim in warm freshwater. Tap anywhere in the tank to call your tadpole over!"
-  },
-  {
-    name: "Froglet",
-    needsAquatic: false,
-    feedLabel: "Fruit Flies",
-    mistLabel: "Mist Tank",
-    playLabel: "Hop Time",
-    tip: "Your froglet has lungs now! Slide Water Level down to Shallow so it doesn't drown."
-  },
-  {
-    name: "Juvenile",
-    needsAquatic: false,
-    feedLabel: "Crickets",
-    mistLabel: "Mist Tank",
-    playLabel: "Burrow Play",
-    tip: "Tomato frogs love warm, dim habitats with shallow water and soft soil or moss for burrowing."
-  },
-  {
-    name: "Adult Tomato Frog",
-    needsAquatic: false,
-    feedLabel: "Earthworm",
-    mistLabel: "Mist Tank",
-    playLabel: "Puff & Boop",
-    tip: "Fully grown! Tap the glass to call your plump red frog over, or hit Silly Trick!"
-  }
+  { name: "Egg", needsAquatic: true, feedLabel: "Warm Water", mistLabel: "Fresh Water", playLabel: "Sing Gently", tip: "Eggs need calm, warm freshwater (Moderate or Full level)." },
+  { name: "Tadpole", needsAquatic: true, feedLabel: "Algae Flakes", mistLabel: "Bubbles", playLabel: "Watch Swim", tip: "Tadpoles swim in warm freshwater. Tap the pond to call them over!" },
+  { name: "Froglet", needsAquatic: false, feedLabel: "Fruit Flies", mistLabel: "Mist Tank", playLabel: "Hop Time", tip: "Your froglet has lungs! Use Slope ground so it can hop on the hill AND swim in the pond." },
+  { name: "Juvenile", needsAquatic: false, feedLabel: "Crickets", mistLabel: "Mist Tank", playLabel: "Burrow Play", tip: "Juveniles love burrowing into Soil or Moss on the hill—and taking a dip in the pond!" },
+  { name: "Adult Tomato Frog", needsAquatic: false, feedLabel: "Earthworm", mistLabel: "Mist Tank", playLabel: "Puff & Boop", tip: "Fully grown! Raise an Adult Boy + Adult Girl together for a hilarious surprise!" }
 ];
 
 const SLIDER_OPTIONS = {
@@ -73,15 +41,15 @@ const SLIDER_OPTIONS = {
 };
 
 const DECOR_OPTIONS = [
-  { id: "moss", name: "Soft Moss", emoji: "🌿", pos: { bottom: "58px", left: "14%" } },
-  { id: "rocks", name: "River Rocks", emoji: "🪨", pos: { bottom: "54px", left: "34%" } },
-  { id: "wood", name: "Driftwood", emoji: "🪵", pos: { bottom: "58px", left: "58%" } },
-  { id: "fern", name: "Tropical Fern", emoji: "🪴", pos: { bottom: "68px", left: "5%" } },
-  { id: "hide", name: "Coconut Hide", emoji: "🥥", pos: { bottom: "56px", left: "76%" } },
-  { id: "mushrooms", name: "Glow Shrooms", emoji: "🍄", pos: { bottom: "60px", left: "25%" } },
-  { id: "lily", name: "Lily Pad", emoji: "🪷", pos: { bottom: "145px", left: "66%" } },
-  { id: "snail", name: "Tank Snail", emoji: "🐌", pos: { bottom: "58px", left: "46%" } },
-  { id: "castle", name: "Mini Castle", emoji: "🏰", pos: { bottom: "60px", left: "80%" } }
+  { id: "moss", name: "Soft Moss", emoji: "🌿", pos: { bottom: "230px", left: "78%" } },
+  { id: "rocks", name: "River Rocks", emoji: "🪨", pos: { bottom: "60px", left: "26%" } },
+  { id: "wood", name: "Driftwood", emoji: "🪵", pos: { bottom: "165px", left: "58%" } },
+  { id: "fern", name: "Tropical Fern", emoji: "🪴", pos: { bottom: "235px", left: "86%" } },
+  { id: "hide", name: "Coconut Hide", emoji: "🥥", pos: { bottom: "230px", left: "70%" } },
+  { id: "mushrooms", name: "Glow Shrooms", emoji: "🍄", pos: { bottom: "215px", left: "64%" } },
+  { id: "lily", name: "Lily Pad", emoji: "🪷", pos: { bottom: "190px", left: "16%" } },
+  { id: "snail", name: "Tank Snail", emoji: "🐌", pos: { bottom: "110px", left: "44%" } },
+  { id: "castle", name: "Mini Castle", emoji: "🏰", pos: { bottom: "232px", left: "82%" } }
 ];
 
 const SPEECH_LINES = {
@@ -95,7 +63,10 @@ const SPEECH_LINES = {
       "Five more minutes! I'm not ready to hatch!",
       "Does my shell make me look round?",
       "Practice ribbit: *blub.* Nailed it.",
-      "Do NOT scramble me. I am a frog, not breakfast!"
+      "Do NOT scramble me. I am a frog, not breakfast!",
+      "I'm basically a tiny jelly bean with big dreams.",
+      "Can somebody turn on some cartoons out there?",
+      "Hello? Is this Amazon? I ordered two legs and a tail!"
     ],
     // Stage 1: Tadpole
     [
@@ -106,7 +77,10 @@ const SPEECH_LINES = {
       "I'm basically a swimming comma.",
       "I raced a bubble and I totally won.",
       "Excuse me, is this a swimming pool or a soup?",
-      "Glub glub! That's tadpole for 'you're awesome!'"
+      "Glub glub! That's tadpole for 'you're awesome!'",
+      "No arms, no legs, no problem!",
+      "I just did a loop-de-loop! Did you see it?!",
+      "Watch out! Tiny submarine coming through!"
     ],
     // Stage 2: Froglet
     [
@@ -117,7 +91,10 @@ const SPEECH_LINES = {
       "I have elbows now! What do I do with elbows?!",
       "Boing! ...Okay, I meant to land on my face.",
       "Half tadpole, half frog, 100% confused.",
-      "Wait, I can JUMP?! Nobody told me I could jump!"
+      "Wait, I can JUMP?! Nobody told me I could jump!",
+      "Air tastes funny. Where are the bubbles?",
+      "I'm practicing my superhero landing!",
+      "Climbing this hill is my cardio for the entire week."
     ],
     // Stage 3: Juvenile
     [
@@ -127,7 +104,10 @@ const SPEECH_LINES = {
       "I'm a ninja. You can't see me. (I'm bright orange.)",
       "I stared at a bug for 20 minutes. I think I'm winning.",
       "If I sit really still, maybe a cricket will walk into my mouth.",
-      "I'm not a cherry tomato! Put down the salad fork!"
+      "I'm not a cherry tomato! Put down the salad fork!",
+      "My favorite sport is extreme sitting.",
+      "Don't mind me, just practicing my grumpy eyebrows.",
+      "I tried to high-five the snail. It took 45 minutes."
     ],
     // Stage 4: Adult Tomato Frog
     [
@@ -140,13 +120,33 @@ const SPEECH_LINES = {
       "Bow before the Mighty Red Orb!",
       "I haven't moved in 3 hours. New personal record.",
       "Do I look like a salsa ingredient to you?!",
-      "Some frogs are green. I chose to be a traffic light."
+      "Some frogs are green. I chose to be a traffic light.",
+      "If you poke me, I will become a balloon. You've been warned.",
+      "I am a professional dirt napper.",
+      "King of the Hill! Nobody touch my dirt!",
+      "I have zero thoughts. Just vibes and earthworms."
     ]
+  ],
+  swimming: [
+    "CANNONBALL!! *SPLASH!*",
+    "Just floating like a plump red pool noodle~",
+    "Ahh, spa day in the pond! Very refreshing!",
+    "Look at me, I'm a tomato submarine!",
+    "Swimmy swimmy! My toes are getting pruney!",
+    "Do I look like a rubber ducky? Quack! I mean ribbit!"
+  ],
+  burrowing: [
+    "Goodnight! I am now a planted tomato. Water me.",
+    "*Dig dig dig*... Okay, I am officially invisible!",
+    "Shhh! I'm a potato growing in the hill!",
+    "Dirt blanket = best blanket. Do not disturb!",
+    "If you can't see me, I don't have to do chores!",
+    "Tucking myself into the hill for a cozy nap..."
   ],
   dirty: [
     "Ew! Who left this mess in my house?! Oh... it was me.",
     "Phew! It smells like swamp socks in here!",
-    "Tap the grime, human! I'm too fancy for dirt!",
+    "Swipe the grime, human! I'm too fancy for dirt!",
     "Alert! Alert! Code Stinky in the tank!",
     "I'm calling the Frog Health Inspector!"
   ],
@@ -169,6 +169,23 @@ const SPEECH_LINES = {
     "Coming! Coming! Do you have snacks?!",
     "*Bumps nose on the glass* Hi human!",
     "Wait, you're tapping the glass! Is it party time?!",
-    "Zooming right over!"
+    "Zooming right over!",
+    "Did you drop a cricket over here?!"
+  ],
+  wildBug: [
+    "SNATCH! Free delivery snack! 10/10!",
+    "*ZAP!* Fastest tongue in the tank!",
+    "Ooh, a wild flying nugget! Don't mind if I do!",
+    "Gulp! That bug wandered into the WRONG neighborhood!"
+  ],
+  twoFrogs: [
+    "{f1} and {f2} are having a staring contest. Nobody blinked yet!",
+    "{f1}: 'Stop copying me!' {f2}: 'Stop copying ME!'",
+    "{f1} and {f2} are plotting a great cricket heist.",
+    "{f2} just stole {f1}'s favorite hill spot!",
+    "{f1} and {f2} bumped noses and both puffed up!",
+    "{f1}: 'Race you to the pond!' {f2}: 'Too tired, let's nap instead.'",
+    "Double the frogs, double the tomato power! 🍅🍅",
+    "{f1}: 'Do I look red to you?' {f2}: 'Bro, we are literally tomatoes.'"
   ]
 };
