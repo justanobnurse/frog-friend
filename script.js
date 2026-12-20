@@ -1,24 +1,35 @@
-// --- 1. HELPERS & STATE ---
+// =========================================================
+// SCRIPT.JS — PER-FROG STATS, SWIMMING, BURROWING & SWARM
+// =========================================================
+
 const getRandomLine = (arr) => arr[Math.floor(Math.random() * arr.length)];
 const clamp = (val) => Math.max(0, Math.min(100, val));
 
+function createFrog(name, gender, x = 22) {
+  const lower = name.toLowerCase();
+  const hat = (lower.includes("king") || lower.includes("queen")) ? "crown"
+    : (lower.includes("cool") || lower.includes("rad")) ? "shades" : "";
+  return {
+    name, gender, hat,
+    stage: 0, growth: 0,
+    health: 100, hunger: 80, humidity: 80, happiness: 80,
+    x, burrowed: false
+  };
+}
+
 const DEFAULT_STATE = {
-  frogName: "Pip",
-  hat: "",
+  frogs: [createFrog("Pip", "boy", 22)],
+  selectedFrog: 0,
+  clutch: null,
   started: false,
   alive: true,
   deathReason: "",
-  stage: 0,
-  health: 100,
-  hunger: 80,
-  humidity: 80,
-  happiness: 80,
-  growth: 0,
   muted: false,
   dirtSpots: [],
   habitat: {
     waterType: "",
     substrate: "",
+    groundLevel: "slope",
     waterLevel: "",
     waterTemp: "",
     airTemp: "",
@@ -29,199 +40,26 @@ const DEFAULT_STATE = {
 };
 
 let state = loadState();
-let angryUntil = 0;
-let pokeCount = 0;
-let pokeResetTimer = null;
-let currentFrogX = 50;
-let lastDecorKey = "";
+let pendingFrog2Gender = "girl";
+let angryUntil = [0, 0];
+let pokeCounts = [0, 0];
+let pokeTimers = [null, null];
+let playCooldownUntil = 0;
 
-// --- 2. SIMPLE SYNTH SOUND EFFECTS ---
-const AudioCtx = window.AudioContext || window.webkitAudioContext;
-let audioCtx = null;
-
-function playSound(freq, type = "sine", duration = 0.12) {
-  if (state.muted) return;
-  if (!audioCtx) audioCtx = new AudioCtx();
-  const osc = audioCtx.createOscillator();
-  const gain = audioCtx.createGain();
-  osc.type = type;
-  osc.frequency.setValueAtTime(freq, audioCtx.currentTime);
-  gain.gain.setValueAtTime(0.11, audioCtx.currentTime);
-  gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + duration);
-  osc.connect(gain);
-  gain.connect(audioCtx.destination);
-  osc.start();
-  osc.stop(audioCtx.currentTime + duration);
-}
-
-// --- 3. EXPRESSIVE SVG ART & MOODS ---
-function getFrogMood() {
-  if (Date.now() < angryUntil) return "angry";
-  if (state.health < 45 || state.happiness < 35 || state.hunger < 25) return "sad";
-  return "happy";
-}
-
-function getFrogSVG(stageIndex, mood = "happy", hat = "") {
-  const getFace = (cx, mouthY, eyeY, eyeSpread, strokeColor) => {
-    let mouth = `<path d="M ${cx - 12} ${mouthY} Q ${cx} ${mouthY + 10} ${cx + 12} ${mouthY}" stroke="${strokeColor}" stroke-width="3.5" fill="none" stroke-linecap="round"/>`;
-    let extras = "";
-    if (mood === "sad") {
-      mouth = `<path d="M ${cx - 10} ${mouthY + 6} Q ${cx} ${mouthY - 4} ${cx + 10} ${mouthY + 6}" stroke="${strokeColor}" stroke-width="3.5" fill="none" stroke-linecap="round"/>`;
-      extras = `<circle cx="${cx - eyeSpread - 5}" cy="${eyeY + 12}" r="3.5" fill="#4dabf7"/>`;
-    } else if (mood === "angry") {
-      mouth = `<path d="M ${cx - 10} ${mouthY + 4} Q ${cx} ${mouthY - 3} ${cx + 10} ${mouthY + 4}" stroke="${strokeColor}" stroke-width="4" fill="none" stroke-linecap="round"/>`;
-      extras = `
-        <line x1="${cx - eyeSpread - 8}" y1="${eyeY - 10}" x2="${cx - eyeSpread + 7}" y2="${eyeY - 4}" stroke="#212529" stroke-width="4" stroke-linecap="round"/>
-        <line x1="${cx + eyeSpread + 8}" y1="${eyeY - 10}" x2="${cx + eyeSpread - 7}" y2="${eyeY - 4}" stroke="#212529" stroke-width="4" stroke-linecap="round"/>`;
-    }
-    return mouth + extras;
-  };
-
-  const getHat = (cx, topY) => {
-    if (hat === "crown") {
-      return `<polygon points="${cx - 14},${topY + 8} ${cx - 10},${topY - 6} ${cx - 3},${topY + 2} ${cx},${topY - 9} ${cx + 3},${topY + 2} ${cx + 10},${topY - 6} ${cx + 14},${topY + 8}" fill="#ffd43b" stroke="#e67700" stroke-width="2"/>`;
-    }
-    if (hat === "shades") {
-      return `
-        <rect x="${cx - 26}" y="${topY + 14}" width="20" height="11" rx="3" fill="#212529"/>
-        <rect x="${cx + 6}" y="${topY + 14}" width="20" height="11" rx="3" fill="#212529"/>
-        <line x1="${cx - 6}" y1="${topY + 19}" x2="${cx + 6}" y2="${topY + 19}" stroke="#212529" stroke-width="3"/>`;
-    }
-    return "";
-  };
-
-  switch (stageIndex) {
-    case 0:
-      return `<svg width="75" height="75" viewBox="0 0 100 100">
-        <circle cx="50" cy="50" r="34" fill="rgba(255,255,255,0.55)" stroke="#fff" stroke-width="4"/>
-        <circle cx="50" cy="52" r="14" fill="${mood === "sad" ? "#6c757d" : "#343a40"}"/>
-        <circle cx="44" cy="45" r="4" fill="#fff" opacity="0.8"/>
-      </svg>`;
-    case 1:
-      return `<svg width="110" height="70" viewBox="0 0 140 80">
-        <path d="M 55 40 Q 95 20 130 42 Q 95 62 55 42 Z" fill="#5c4033"/>
-        <ellipse cx="45" cy="40" rx="28" ry="20" fill="#6f4e37"/>
-        <circle cx="32" cy="34" r="5" fill="#fff"/>
-        <circle cx="31" cy="34" r="2.5" fill="#111"/>
-        ${mood === "sad"
-          ? `<path d="M 24 50 Q 32 44 40 50" stroke="#222" stroke-width="2.5" fill="none" stroke-linecap="round"/><circle cx="28" cy="42" r="2.5" fill="#4dabf7"/>`
-          : mood === "angry"
-          ? `<line x1="25" y1="26" x2="38" y2="30" stroke="#111" stroke-width="3"/><path d="M 25 49 L 39 47" stroke="#222" stroke-width="2.5" stroke-linecap="round"/>`
-          : `<path d="M 24 46 Q 32 52 40 46" stroke="#222" stroke-width="2.5" fill="none" stroke-linecap="round"/>`}
-      </svg>`;
-    case 2:
-      return `<svg width="105" height="85" viewBox="0 0 120 95">
-        <path d="M 88 65 Q 112 62 114 72 Q 100 80 85 75 Z" fill="#d97706"/>
-        <ellipse cx="32" cy="74" rx="14" ry="8" fill="#c2410c"/>
-        <ellipse cx="82" cy="74" rx="14" ry="8" fill="#c2410c"/>
-        <ellipse cx="58" cy="58" rx="32" ry="24" fill="#f59e0b"/>
-        <ellipse cx="58" cy="66" rx="22" ry="12" fill="#fef3c7"/>
-        <circle cx="43" cy="36" r="9" fill="#f59e0b"/>
-        <circle cx="73" cy="36" r="9" fill="#f59e0b"/>
-        <circle cx="43" cy="35" r="5.5" fill="#fff"/>
-        <circle cx="73" cy="35" r="5.5" fill="#fff"/>
-        <circle cx="43" cy="35" r="3" fill="#111"/>
-        <circle cx="73" cy="35" r="3" fill="#111"/>
-        ${getFace(58, 54, 35, 15, "#7c2d12")}
-        ${getHat(58, 18)}
-      </svg>`;
-    case 3:
-      return `<svg width="125" height="100" viewBox="0 0 140 110">
-        <ellipse cx="34" cy="86" rx="18" ry="10" fill="#c92a2a"/>
-        <ellipse cx="106" cy="86" rx="18" ry="10" fill="#c92a2a"/>
-        <ellipse cx="70" cy="64" rx="44" ry="33" fill="#ff6b35"/>
-        <ellipse cx="70" cy="78" rx="30" ry="14" fill="#ffe8cc"/>
-        <circle cx="50" cy="34" r="11" fill="#ff6b35"/>
-        <circle cx="90" cy="34" r="11" fill="#ff6b35"/>
-        <circle cx="50" cy="33" r="6.5" fill="#fff"/>
-        <circle cx="90" cy="33" r="6.5" fill="#fff"/>
-        <circle cx="50" cy="33" r="3.5" fill="#111"/>
-        <circle cx="90" cy="33" r="3.5" fill="#111"/>
-        ${getFace(70, 58, 33, 20, "#7f1d1d")}
-        ${getHat(70, 14)}
-      </svg>`;
-    default:
-      return `<svg width="150" height="120" viewBox="0 0 160 125">
-        <ellipse cx="32" cy="96" rx="22" ry="13" fill="#b91c1c"/>
-        <ellipse cx="128" cy="96" rx="22" ry="13" fill="#b91c1c"/>
-        <ellipse cx="80" cy="70" rx="58" ry="44" fill="#ef4444"/>
-        <ellipse cx="80" cy="90" rx="40" ry="18" fill="#fef08a"/>
-        <circle cx="56" cy="34" r="13" fill="#ef4444"/>
-        <circle cx="104" cy="34" r="13" fill="#ef4444"/>
-        <circle cx="56" cy="33" r="8" fill="#fff"/>
-        <circle cx="104" cy="33" r="8" fill="#fff"/>
-        <circle cx="56" cy="33" r="4.2" fill="#111"/>
-        <circle cx="104" cy="33" r="4.2" fill="#111"/>
-        ${getFace(80, 64, 33, 24, "#7f1d1d")}
-        ${getHat(80, 12)}
-      </svg>`;
-  }
-}
-
-// --- 4. HABITAT EVALUATION (Real Tomato Frog Biology) ---
-function evaluateHabitat() {
-  const h = state.habitat;
-  const stage = STAGES[state.stage];
-  let healthDelta = 0;
-  let happinessDelta = 0;
-  const issues = [];
-
-  if (h.waterType === "salt" && h.waterLevel !== "none") {
-    healthDelta -= 8;
-    issues.push("Saltwater hurts amphibians! Switch to Freshwater.");
-  }
-
-  if (stage.needsAquatic) {
-    if (h.waterLevel === "none") { healthDelta -= 12; issues.push("Eggs & tadpoles cannot survive without water!"); }
-    else if (h.waterLevel === "shallow") { healthDelta -= 3; issues.push("Water is too shallow for swimming."); }
-    else if (h.waterLevel === "overflowing") { happinessDelta -= 3; issues.push("Tank is overflowing!"); }
-  } else {
-    if (h.waterLevel === "full" || h.waterLevel === "overflowing") { healthDelta -= 9; issues.push("Water is too deep! Land frogs need Shallow water."); }
-    else if (h.waterLevel === "moderate") { healthDelta -= 3; issues.push("Water is a bit too deep for a land frog."); }
-    else if (h.waterLevel === "none") { healthDelta -= 4; issues.push("No water dish! Your frog is drying out."); }
-
-    if (h.substrate === "sand") { healthDelta -= 3; happinessDelta -= 2; issues.push("Desert sand dries out frog skin—try Soil or Moss."); }
-    else if (h.substrate === "gravel") { happinessDelta -= 2; issues.push("Gravel is too rocky for burrowing—try Soil or Moss."); }
-  }
-
-  if (h.waterLevel !== "none") {
-    if (h.waterTemp === "frozen") { healthDelta -= 10; issues.push("The water is frozen solid!"); }
-    else if (h.waterTemp === "boiling") { healthDelta -= 14; issues.push("The water is boiling hot!"); }
-    else if (h.waterTemp === "cold" || h.waterTemp === "hot") { healthDelta -= 4; issues.push(`Water is too ${h.waterTemp}. Aim for Warm.`); }
-  }
-
-  if (h.airTemp === "cold" || h.airTemp === "hot") {
-    healthDelta -= 3;
-    issues.push(`Air is too ${h.airTemp}. Aim for Warm air.`);
-  }
-
-  if (h.light === "bright") {
-    happinessDelta -= 4;
-    issues.push("Light is too bright—try Dim or Moderate.");
-  }
-
-  if (state.dirtSpots.length >= 6) { healthDelta -= 4; happinessDelta -= 4; issues.push("The tank is filthy! Scrub the dirt or press Clean."); }
-  else if (state.dirtSpots.length >= 3) { happinessDelta -= 2; issues.push("Dirt is building up—tap dirt spots to scrub them!"); }
-
-  if (h.decor.includes("moss")) happinessDelta += 1;
-  if (h.decor.includes("hide")) happinessDelta += 1.5;
-  if (issues.length === 0) healthDelta += 3;
-
-  return { healthDelta, happinessDelta, issues };
-}
-
-// --- 5. DOM REFERENCES & HELPERS ---
+// --- DOM REFERENCES ---
 const tankEl = document.getElementById("tank");
 const waterLayer = document.getElementById("water-layer");
 const lightOverlay = document.getElementById("light-overlay");
 const substrateLayer = document.getElementById("substrate-layer");
 const decorLayer = document.getElementById("decor-layer");
 const dirtLayer = document.getElementById("dirt-layer");
+const clutchLayer = document.getElementById("clutch-layer");
 const fxLayer = document.getElementById("fx-layer");
-const frogContainer = document.getElementById("frog-container");
-const frogArt = document.getElementById("frog-art");
+const frogEls = [
+  { container: document.getElementById("frog-container"), art: document.getElementById("frog-art") },
+  { container: document.getElementById("frog2-container"), art: document.getElementById("frog2-art") }
+];
 const msgBubble = document.getElementById("message-bubble");
-
 const showMessage = (text) => { msgBubble.textContent = text; };
 
 function spawnFX(emoji, count = 3, xPct = null) {
@@ -230,305 +68,292 @@ function spawnFX(emoji, count = 3, xPct = null) {
     el.className = "fx-particle";
     el.textContent = emoji;
     el.style.left = (xPct !== null ? xPct : 30 + Math.random() * 40) + "%";
-    el.style.bottom = (85 + Math.random() * 60) + "px";
+    el.style.bottom = (100 + Math.random() * 90) + "px";
     fxLayer.appendChild(el);
     setTimeout(() => el.remove(), 1100);
   }
 }
 
-function isHabitatComplete() {
-  const h = state.habitat;
-  return Boolean(h.waterType && h.substrate && h.waterLevel && h.waterTemp && h.airTemp && h.light);
+function getFrogMood(idx) {
+  const f = state.frogs[idx];
+  if (!f) return "happy";
+  if (Date.now() < angryUntil[idx]) return "angry";
+  if (f.health < 45 || f.happiness < 35 || f.hunger < 25) return "sad";
+  return "happy";
 }
 
-// --- 6. SLIDERS, PILLS & DRAGGABLE DECOR ---
-["waterType", "substrate"].forEach(key => {
-  const group = document.getElementById(`group-${key}`);
-  group.addEventListener("click", (e) => {
-    const btn = e.target.closest(".pill-btn");
-    if (!btn) return;
-    state.habitat[key] = btn.dataset.val;
-    playSound(440, "sine", 0.08);
-    updateUI();
-  });
-});
-
-Object.keys(SLIDER_OPTIONS).forEach(key => {
-  const slider = document.getElementById(`slider-${key}`);
-  const applySlider = () => {
-    const opt = SLIDER_OPTIONS[key][Number(slider.value)];
-    state.habitat[key] = opt.val;
-    playSound(380 + Number(slider.value) * 35, "sine", 0.06);
-    updateUI();
-  };
-  slider.addEventListener("input", applySlider);
-  slider.addEventListener("pointerdown", () => {
-    if (!state.habitat[key]) applySlider();
-  });
-});
-
-function renderDecorToggles() {
-  const container = document.getElementById("decor-toggles");
-  container.innerHTML = "";
-  DECOR_OPTIONS.forEach(item => {
-    const active = state.habitat.decor.includes(item.id);
-    const btn = document.createElement("button");
-    btn.className = `decor-chip ${active ? "selected" : ""}`;
-    btn.textContent = `${item.emoji} ${item.name}`;
-    btn.addEventListener("click", () => {
-      state.habitat.decor = active
-        ? state.habitat.decor.filter(id => id !== item.id)
-        : [...state.habitat.decor, item.id];
-      playSound(active ? 360 : 520, "triangle", 0.08);
-      updateUI();
-    });
-    container.appendChild(btn);
-  });
-}
-
-let activeDrag = null;
-let justDragged = false;
-
-decorLayer.addEventListener("pointerdown", (e) => {
-  const el = e.target.closest(".decor-item");
-  if (!el) return;
-  e.stopPropagation();
-  justDragged = false;
-  activeDrag = { el, id: el.dataset.id, startX: e.clientX, startY: e.clientY };
-  el.classList.add("dragging");
-});
-
-window.addEventListener("pointermove", (e) => {
-  if (!activeDrag) return;
-  if (Math.abs(e.clientX - activeDrag.startX) > 5 || Math.abs(e.clientY - activeDrag.startY) > 5) {
-    justDragged = true;
+// Froglets & adults can swim in the pond OR hop on the hill!
+function getZoneRange(frog, wantSwim = false) {
+  const isAq = STAGES[frog.stage].needsAquatic;
+  if (state.habitat.groundLevel === "slope") {
+    if (isAq || wantSwim) return [10, 30];
+    return [52, 86];
   }
-  const rect = tankEl.getBoundingClientRect();
-  const xPct = Math.max(4, Math.min(88, ((e.clientX - rect.left) / rect.width) * 100));
-  const yPx = Math.max(35, Math.min(rect.height - 65, rect.bottom - e.clientY));
-  activeDrag.el.style.left = xPct.toFixed(1) + "%";
-  activeDrag.el.style.bottom = Math.round(yPx) + "px";
-});
-
-window.addEventListener("pointerup", () => {
-  if (!activeDrag) return;
-  activeDrag.el.classList.remove("dragging");
-  state.habitat.decorPositions[activeDrag.id] = {
-    left: activeDrag.el.style.left,
-    bottom: activeDrag.el.style.bottom
-  };
-  activeDrag = null;
-  saveState();
-  setTimeout(() => { justDragged = false; }, 50);
-});
-
-function renderDecorIfChanged() {
-  const key = state.habitat.decor.join(",");
-  if (key === lastDecorKey) return;
-  lastDecorKey = key;
-
-  decorLayer.innerHTML = "";
-  state.habitat.decor.forEach(id => {
-    const item = DECOR_OPTIONS.find(d => d.id === id);
-    if (!item) return;
-    const el = document.createElement("div");
-    el.className = "decor-item";
-    el.textContent = item.emoji;
-    el.dataset.id = id;
-    el.title = `Drag to move ${item.name}`;
-    const pos = state.habitat.decorPositions[id] || item.pos;
-    el.style.left = pos.left;
-    el.style.bottom = pos.bottom;
-    decorLayer.appendChild(el);
-  });
+  return [14, 86];
 }
 
+function moveFrog(idx, targetX) {
+  const f = state.frogs[idx];
+  if (!f) return;
+  const { container, art } = frogEls[idx];
+  const wasInWater = isSpotInWater(f.x);
+  const nowInWater = isSpotInWater(targetX);
+
+  art.classList.toggle("facing-left", targetX < f.x);
+  f.x = targetX;
+  container.style.left = targetX + "%";
+
+  if (nowInWater) {
+    const waterTop = Math.max(95, (WATER_HEIGHT_PX[state.habitat.waterLevel] || 180) - 55);
+    container.style.bottom = `${waterTop + (idx * 14)}px`;
+    if (!wasInWater && !STAGES[f.stage].needsAquatic) {
+      playSound(340, "sine", 0.14);
+      spawnFX("💦", 3, targetX);
+    }
+  } else {
+    container.style.bottom = `${getGroundHeightAt(targetX)}px`;
+    if (!STAGES[f.stage].needsAquatic) {
+      container.classList.remove("hop");
+      void container.offsetWidth;
+      container.classList.add("hop");
+    }
+  }
+}
+
+// --- START GAME & ADOPT 2ND FROG ---
 document.getElementById("btn-start-game").addEventListener("click", () => {
   state.started = true;
   state.alive = true;
   playSound(600, "triangle", 0.18);
-  spawnFX("🥚", 4);
-  showMessage(`${state.frogName}'s egg is in the tank! Adjust sliders anytime.`);
+  spawnFX("🥚", 4, 22);
+  showMessage(`${state.frogs[0].name}'s egg is in the tank! Care for it to help it grow naturally.`);
   updateUI();
 });
 
-// --- 7. CARE ACTIONS ---
-function addGrowth(amount) {
-  if (state.health < 50) return;
-  state.growth = clamp(state.growth + amount);
+const addFrogModal = document.getElementById("add-frog-modal");
+document.getElementById("btn-open-add-frog").addEventListener("click", () => {
+  document.getElementById("input-frog2-name").value = "";
+  addFrogModal.classList.remove("hidden");
+});
+document.getElementById("btn-cancel-add-frog").addEventListener("click", () => addFrogModal.classList.add("hidden"));
 
-  if (state.growth >= 100 && state.stage < STAGES.length - 1) {
-    state.stage++;
-    state.growth = 0;
-    playSound(523, "triangle", 0.14);
+document.getElementById("group-frog2-gender").addEventListener("click", (e) => {
+  const btn = e.target.closest(".pill-btn");
+  if (!btn) return;
+  pendingFrog2Gender = btn.dataset.val;
+  document.querySelectorAll("#group-frog2-gender .pill-btn").forEach(b => b.classList.toggle("active", b === btn));
+});
+
+document.getElementById("btn-confirm-add-frog").addEventListener("click", () => {
+  const rawName = document.getElementById("input-frog2-name").value.trim();
+  const name = rawName ? rawName.slice(0, 16) : (pendingFrog2Gender === "girl" ? "Ruby" : "Bloop");
+  state.frogs.push(createFrog(name, pendingFrog2Gender, 28));
+  state.selectedFrog = 1;
+  addFrogModal.classList.add("hidden");
+  playSound(660, "triangle", 0.2);
+  spawnFX("🥚", 5, 28);
+  showMessage(`🎉 Welcome ${name}! ${state.frogs[0].name} has a new tank buddy!`);
+  updateUI();
+});
+
+// --- REALISTIC GROWTH (Per Frog) ---
+function growFrog(idx, amount) {
+  const f = state.frogs[idx];
+  if (!f || f.health < 55) return;
+  f.growth = clamp(f.growth + amount);
+
+  if (f.growth >= 100 && f.stage < STAGES.length - 1) {
+    f.stage++;
+    f.growth = 0;
+    playSound(523 + idx * 60, "triangle", 0.14);
     setTimeout(() => playSound(784, "triangle", 0.22), 160);
-    spawnFX("🎉", 6);
-    showMessage(`${state.frogName} evolved into a ${STAGES[state.stage].name}! Check the sliders!`);
+    spawnFX("🎉", 6, f.x);
+    showMessage(`🎉 ${f.name} evolved into a ${STAGES[f.stage].name}!`);
+    if (f.stage === 2 && state.habitat.groundLevel === "slope") {
+      moveFrog(idx, 62 + idx * 14);
+    }
   }
 }
 
+// --- CARE ACTIONS (No Spam Exploits!) ---
 document.getElementById("btn-feed").addEventListener("click", () => {
   if (!state.started || !state.alive) return;
 
-  if (state.hunger >= 95) {
-    state.happiness = clamp(state.happiness - 8);
-    state.health = clamp(state.health - 4);
-    playSound(200, "sawtooth", 0.16);
-    spawnFX("🤢", 2);
-    frogContainer.classList.add("tummy-ache");
-    setTimeout(() => frogContainer.classList.remove("tummy-ache"), 2500);
-    showMessage(`Oof! ${state.frogName} is too full and got a tummy ache!`);
-    updateUI();
-    return;
-  }
+  let anyFed = false;
+  state.frogs.forEach((f, idx) => {
+    if (f.hunger >= 95) {
+      f.happiness = clamp(f.happiness - 8);
+      f.health = clamp(f.health - 4);
+      frogEls[idx].container.classList.add("tummy-ache");
+      setTimeout(() => frogEls[idx].container.classList.remove("tummy-ache"), 2500);
+      spawnFX("🤢", 2, f.x);
+      showMessage(`Oof! ${f.name} is too full and got a tummy ache!`);
+      return;
+    }
 
-  if (state.stage === 0) {
-    state.hunger = clamp(state.hunger + 22);
-    addGrowth(12);
-    playSound(420, "sine", 0.12);
-    spawnFX("🫧", 3);
-    showMessage("Warm, nutrient-rich water!");
-    updateUI();
-    return;
-  }
+    anyFed = true;
+    const [minX, maxX] = getZoneRange(f, false);
+    const foodX = minX + Math.random() * (maxX - minX);
+    const isAq = STAGES[f.stage].needsAquatic;
 
-  const foodX = 18 + Math.random() * 64;
-  const isAquatic = STAGES[state.stage].needsAquatic;
-  const foodEl = document.createElement("div");
-  foodEl.className = "dropped-food";
-  foodEl.textContent = isAquatic ? "🟢" : (state.stage === 4 ? "🪱" : "🦗");
-  foodEl.style.left = foodX + "%";
-  foodEl.style.bottom = "320px";
-  fxLayer.appendChild(foodEl);
+    if (f.stage > 0) {
+      const foodEl = document.createElement("div");
+      foodEl.className = "dropped-food";
+      foodEl.textContent = isAq ? "🟢" : (f.stage === 4 ? "🪱" : "🦗");
+      foodEl.style.left = foodX + "%";
+      foodEl.style.bottom = "540px";
+      fxLayer.appendChild(foodEl);
+      requestAnimationFrame(() => {
+        foodEl.style.bottom = isAq ? (110 + Math.random() * 60) + "px" : (getGroundHeightAt(foodX) + 6) + "px";
+      });
+      f.burrowed = false;
+      moveFrog(idx, foodX);
+      setTimeout(() => { foodEl.remove(); spawnFX("😋", 2, foodX); }, 1000);
+    }
 
-  requestAnimationFrame(() => {
-    foodEl.style.bottom = isAquatic ? (110 + Math.random() * 80) + "px" : "64px";
+    const wasHungry = f.hunger < 80;
+    setTimeout(() => {
+      f.hunger = clamp(f.hunger + 24);
+      f.happiness = clamp(f.happiness + 4);
+      if (wasHungry) growFrog(idx, 4);
+      updateUI();
+    }, f.stage > 0 ? 1000 : 100);
   });
 
-  frogContainer.classList.remove("burrowed");
-  moveFrogTo(foodX);
-  showMessage(`${state.frogName} spotted a snack!`);
-
-  setTimeout(() => {
-    foodEl.remove();
-    state.hunger = clamp(state.hunger + 22);
-    state.happiness = clamp(state.happiness + 5);
-    addGrowth(12);
+  if (anyFed) {
     playSound(540, "triangle", 0.12);
-    spawnFX("😋", 2);
-    if (!isAquatic) spawnFX("👅", 1);
-    showMessage(`Gulp! ${state.frogName} loved that!`);
-    updateUI();
-  }, 1050);
+    showMessage(state.frogs.length > 1 ? "Snack time for the frogs!" : `${state.frogs[0].name} spotted a snack!`);
+  } else {
+    playSound(200, "sawtooth", 0.16);
+  }
+  updateUI();
 });
 
 document.getElementById("btn-mist").addEventListener("click", () => {
   if (!state.started || !state.alive) return;
 
-  if (state.humidity >= 96) {
-    state.happiness = clamp(state.happiness - 6);
-    angryUntil = Date.now() + 4000;
+  let allSoggy = true;
+  state.frogs.forEach((f, idx) => {
+    if (f.humidity >= 96) {
+      f.happiness = clamp(f.happiness - 6);
+      angryUntil[idx] = Date.now() + 4000;
+      spawnFX("😤", 2, f.x);
+      setTimeout(() => updateUI(), 4100);
+    } else {
+      allSoggy = false;
+      f.humidity = clamp(f.humidity + 24);
+    }
+  });
+
+  if (allSoggy) {
     playSound(220, "sawtooth", 0.14);
-    spawnFX("😤", 2);
-    showMessage(`Too soggy! ${state.frogName} is grumpy from all that mist!`);
-    setTimeout(() => updateUI(), 4100);
+    showMessage("Too soggy! The frogs are grumpy from all that mist!");
     updateUI();
     return;
   }
 
-  state.humidity = clamp(state.humidity + 25);
-  addGrowth(8);
   playSound(300, "sine", 0.14);
-
-  for (let i = 0; i < 12; i++) {
+  for (let i = 0; i < 14; i++) {
     setTimeout(() => {
       const drop = document.createElement("div");
       drop.className = "rain-drop";
       drop.textContent = "💧";
-      drop.style.left = (8 + Math.random() * 84) + "%";
+      drop.style.left = (6 + Math.random() * 88) + "%";
       fxLayer.appendChild(drop);
-      setTimeout(() => drop.remove(), 950);
-    }, i * 55);
+      setTimeout(() => drop.remove(), 1100);
+    }, i * 50);
   }
-
-  showMessage(`Sssst! ${state.frogName} loves the cool mist!`);
+  showMessage("Sssst! Cool, refreshing mist!");
   updateUI();
 });
 
 document.getElementById("btn-clean").addEventListener("click", () => {
   if (!state.started || !state.alive) return;
   const cleaned = state.dirtSpots.length;
+  if (cleaned === 0) {
+    playSound(360, "sine", 0.08);
+    showMessage("The tank is already sparkling clean! ✨");
+    return;
+  }
+
   state.dirtSpots = [];
-  state.happiness = clamp(state.happiness + 15);
-  state.health = clamp(state.health + 5);
-  addGrowth(8);
+  state.frogs.forEach(f => {
+    f.happiness = clamp(f.happiness + Math.min(15, cleaned * 3));
+    f.health = clamp(f.health + Math.min(6, cleaned));
+  });
   playSound(580, "triangle", 0.12);
   spawnFX("✨", 6);
-  showMessage(cleaned > 0 ? `Scrubbed away ${cleaned} messy spots! Sparkling clean!` : `${state.frogName}'s tank is already super shiny!`);
+  showMessage(`Scrubbed away ${cleaned} messy spots! Sparkling clean!`);
   updateUI();
 });
 
 document.getElementById("btn-play").addEventListener("click", () => {
-  if (!state.started || !state.alive) return;
+  if (!state.started || !state.alive || Date.now() < playCooldownUntil) return;
 
-  if (state.stage === 0) {
-    state.happiness = clamp(state.happiness + 20);
-    addGrowth(10);
+  playCooldownUntil = Date.now() + 5000;
+  const playBtn = document.getElementById("btn-play");
+  playBtn.disabled = true;
+  setTimeout(() => { playBtn.disabled = false; }, 5000);
+
+  const active = state.frogs[state.selectedFrog] || state.frogs[0];
+  if (active.stage === 0) {
+    active.happiness = clamp(active.happiness + 18);
     playSound(480, "sine", 0.12);
-    spawnFX("🎵", 4);
-    showMessage(`You sang a lullaby to ${state.frogName}'s egg!`);
+    spawnFX("🎵", 4, active.x);
+    showMessage(`You sang a gentle lullaby to ${active.name}'s egg!`);
     updateUI();
     return;
   }
 
-  const toyX = 18 + Math.random() * 64;
-  const isAquatic = STAGES[state.stage].needsAquatic;
+  const [minX, maxX] = getZoneRange(active, false);
+  const toyX = minX + Math.random() * (maxX - minX);
+  const isAq = STAGES[active.stage].needsAquatic;
   const toy = document.createElement("div");
   toy.className = "tank-toy";
-  toy.textContent = isAquatic ? "🫧" : "🔴";
+  toy.textContent = isAq ? "🫧" : "🔴";
   toy.style.left = toyX + "%";
-  toy.style.bottom = "280px";
+  toy.style.bottom = "520px";
   fxLayer.appendChild(toy);
+  requestAnimationFrame(() => { toy.style.bottom = isAq ? "160px" : (getGroundHeightAt(toyX) + 8) + "px"; });
 
-  requestAnimationFrame(() => { toy.style.bottom = isAquatic ? "140px" : "68px"; });
-
-  frogContainer.classList.remove("burrowed");
-  moveFrogTo(toyX);
-  showMessage(`${state.frogName} is chasing the toy!`);
+  state.frogs.forEach((f, idx) => {
+    if (f.stage > 0) {
+      f.burrowed = false;
+      moveFrog(idx, Math.max(10, Math.min(90, toyX + (idx * 10 - 5))));
+    }
+  });
 
   setTimeout(() => {
     toy.remove();
-    state.happiness = clamp(state.happiness + 20);
-    state.hunger = clamp(state.hunger - 4);
-    addGrowth(10);
+    state.frogs.forEach(f => {
+      f.happiness = clamp(f.happiness + 16);
+      f.hunger = clamp(f.hunger - 4);
+    });
     playSound(620, "triangle", 0.14);
-    spawnFX("❤️", 4);
-    showMessage(`Boop! ${state.frogName} had so much fun!`);
+    spawnFX("❤️", 4, toyX);
+    showMessage("Boop! Playtime was a huge hit!");
     updateUI();
   }, 1000);
 });
 
-// --- 8. UPDATE UI ---
+// --- UPDATE UI ---
 function updateUI() {
   const h = state.habitat;
-  const stage = STAGES[state.stage];
+  const activeIdx = state.frogs[state.selectedFrog] ? state.selectedFrog : 0;
+  const activeFrog = state.frogs[activeIdx];
+  const activeStage = STAGES[activeFrog.stage];
 
-  ["waterType", "substrate"].forEach(key => {
-    document.querySelectorAll(`#group-${key} .pill-btn`).forEach(btn => {
-      btn.classList.toggle("active", btn.dataset.val === h[key]);
-    });
+  document.querySelectorAll("#group-gender .pill-btn").forEach(b => b.classList.toggle("active", b.dataset.val === state.frogs[0].gender));
+  ["waterType", "substrate", "groundLevel"].forEach(key => {
+    document.querySelectorAll(`#group-${key} .pill-btn`).forEach(b => b.classList.toggle("active", b.dataset.val === h[key]));
   });
 
   Object.entries(SLIDER_OPTIONS).forEach(([key, opts]) => {
     const idx = opts.findIndex(o => o.val === h[key]);
     const slider = document.getElementById(`slider-${key}`);
     const lbl = document.getElementById(`lbl-${key}`);
-    if (idx >= 0) {
-      slider.value = idx;
-      lbl.textContent = opts[idx].label;
-    } else {
-      lbl.textContent = "Not set";
-    }
+    if (idx >= 0) { slider.value = idx; lbl.textContent = opts[idx].label; }
+    else lbl.textContent = "Not set";
   });
 
   const levelClass = h.waterLevel ? `water-${h.waterLevel}` : "water-none";
@@ -536,49 +361,95 @@ function updateUI() {
   const saltClass = h.waterType === "salt" ? "water-salt" : "";
   waterLayer.className = `water-layer ${levelClass} ${tempClass} ${saltClass}`.trim();
   lightOverlay.className = h.light ? `light-overlay light-${h.light}` : "light-overlay";
-  substrateLayer.className = h.substrate ? `substrate-layer sub-${h.substrate}` : "substrate-layer sub-soil";
+  substrateLayer.className = `substrate-layer sub-${h.substrate || "soil"} ground-${h.groundLevel || "slope"}`;
 
   renderDecorIfChanged();
   renderDecorToggles();
   renderDirt();
+  renderClutch();
 
+  document.getElementById("setup-gender-row").classList.toggle("hidden", state.started);
   const startBtn = document.getElementById("btn-start-game");
   startBtn.classList.toggle("hidden", state.started);
   const ready = isHabitatComplete();
   startBtn.disabled = !ready;
-  startBtn.textContent = ready ? "🥚 Place Egg & Start!" : "Set all 6 tank controls to start";
+  startBtn.textContent = ready ? "🥚 Place Egg & Start!" : "Set all tank controls to start";
 
   document.getElementById("panel-stats").classList.toggle("hidden", !state.started);
   document.getElementById("habitat-report").classList.toggle("hidden", !state.started);
   document.getElementById("actions-bar").classList.toggle("disabled-bar", !state.started || !state.alive);
   document.getElementById("btn-trick").disabled = !state.started || !state.alive;
-  frogContainer.classList.toggle("hidden", !state.started);
+  document.getElementById("btn-open-add-frog").classList.toggle("hidden", !state.started || state.frogs.length >= 2);
 
+  // Render Frog 1 & Frog 2 in the Tank
+  frogEls.forEach(({ container, art }, idx) => {
+    const f = state.frogs[idx];
+    const visible = state.started && Boolean(f);
+    container.classList.toggle("hidden", !visible);
+    if (!visible) return;
+
+    const mood = getFrogMood(idx);
+    const inWater = isSpotInWater(f.x);
+    const fGround = getGroundHeightAt(f.x);
+
+    const artKey = `${f.stage}-${mood}-${f.hat}-${f.gender}`;
+    if (art.dataset.artKey !== artKey) {
+      art.dataset.artKey = artKey;
+      art.innerHTML = getFrogSVG(f.stage, mood, f.hat, f.gender);
+    }
+    container.classList.toggle("angry", mood === "angry");
+    container.classList.toggle("floating", inWater);
+    container.classList.toggle("burrowed", f.burrowed && !inWater);
+    container.classList.toggle("sick", f.health < 45);
+    container.classList.toggle("selected-frog", state.frogs.length > 1 && idx === activeIdx);
+    container.style.left = f.x + "%";
+
+    if (inWater) {
+      const waterTop = Math.max(95, (WATER_HEIGHT_PX[h.waterLevel] || 180) - 55);
+      container.style.bottom = `${waterTop + idx * 14}px`;
+    } else {
+      container.style.bottom = f.burrowed ? `${Math.max(18, fGround - 36)}px` : `${fGround}px`;
+    }
+  });
+
+  // Header Names
+  document.getElementById("frog-name").textContent = state.frogs[0].name;
+  document.getElementById("frog-gender-icon").textContent = state.frogs[0].gender === "girl" ? "♀️" : "♂️";
+  const hasF2 = state.started && state.frogs.length > 1;
+  document.getElementById("name-btn-2").classList.toggle("hidden", !hasF2);
+  if (hasF2) {
+    document.getElementById("frog2-name").textContent = state.frogs[1].name;
+    document.getElementById("frog2-gender-icon").textContent = state.frogs[1].gender === "girl" ? "♀️" : "♂️";
+  }
+
+  // Stats Switcher Tabs
+  const tabsEl = document.getElementById("frog-stats-tabs");
+  tabsEl.classList.toggle("hidden", !hasF2);
+  if (hasF2) {
+    tabsEl.innerHTML = "";
+    state.frogs.forEach((f, idx) => {
+      const needsHelp = f.health < 50 || f.hunger < 30 || f.humidity < 30;
+      const btn = document.createElement("button");
+      btn.className = `frog-tab-btn ${idx === activeIdx ? "active" : ""}`;
+      btn.textContent = `${f.gender === "girl" ? "♀️" : "♂️"} ${f.name} ${needsHelp ? "⚠️" : ""}`;
+      btn.addEventListener("click", () => { state.selectedFrog = idx; updateUI(); });
+      tabsEl.appendChild(btn);
+    });
+  }
+
+  // Active Frog Stage, Labels & Stat Bars
   if (state.started) {
-    document.getElementById("stage-badge").textContent = `Stage ${state.stage + 1}: ${stage.name}`;
-    document.getElementById("feed-label").textContent = stage.feedLabel;
-    document.getElementById("mist-label").textContent = stage.mistLabel;
-    document.getElementById("play-label").textContent = stage.playLabel;
-    document.getElementById("stage-tip").textContent = stage.tip;
-
-    const mood = getFrogMood();
-    frogArt.innerHTML = getFrogSVG(state.stage, mood, state.hat);
-    frogContainer.classList.toggle("angry", mood === "angry");
-    frogContainer.classList.toggle("floating", stage.needsAquatic && h.waterLevel !== "none" && h.waterLevel !== "shallow");
-    frogContainer.classList.toggle("sick", state.health < 45);
+    document.getElementById("stage-badge").textContent = `${activeFrog.name}: ${activeStage.name}`;
+    document.getElementById("feed-label").textContent = activeStage.feedLabel;
+    document.getElementById("mist-label").textContent = activeStage.mistLabel;
+    document.getElementById("play-label").textContent = activeStage.playLabel;
+    document.getElementById("stage-tip").textContent = activeStage.tip;
   } else {
     document.getElementById("stage-badge").textContent = "Setup: Build Habitat";
   }
 
-  document.getElementById("frog-name").textContent = state.frogName;
-  const growthDisplay = state.stage === STAGES.length - 1 ? 100 : state.growth;
-  [
-    ["health", state.health],
-    ["hunger", state.hunger],
-    ["humidity", state.humidity],
-    ["happiness", state.happiness],
-    ["growth", growthDisplay]
-  ].forEach(([key, val]) => {
+  const growthDisplay = activeFrog.stage === STAGES.length - 1 ? 100 : activeFrog.growth;
+  [["health", activeFrog.health], ["hunger", activeFrog.hunger], ["humidity", activeFrog.humidity], ["happiness", activeFrog.happiness], ["growth", growthDisplay]].forEach(([key, val]) => {
     const rounded = Math.round(val);
     const bar = document.getElementById(`bar-${key}`);
     bar.style.width = rounded + "%";
@@ -587,18 +458,15 @@ function updateUI() {
   });
 
   const healthTag = document.getElementById("health-status");
-  healthTag.textContent = state.health < 45 ? "Sick!" : "Healthy";
-  healthTag.className = `status-tag ${state.health < 45 ? "sick" : "healthy"}`;
+  healthTag.textContent = activeFrog.health < 45 ? "Sick!" : "Healthy";
+  healthTag.className = `status-tag ${activeFrog.health < 45 ? "sick" : "healthy"}`;
 
-  const { issues } = evaluateHabitat();
+  const { issues } = evaluateHabitat(activeFrog);
   const reportEl = document.getElementById("habitat-report");
-  if (issues.length > 0) {
-    reportEl.className = "habitat-report warning";
-    reportEl.innerHTML = "<strong>⚠️ Habitat Issues:</strong><br>• " + issues.join("<br>• ");
-  } else {
-    reportEl.className = "habitat-report";
-    reportEl.innerHTML = `✅ <strong>Great habitat!</strong> ${state.frogName} feels right at home.`;
-  }
+  reportEl.className = issues.length > 0 ? "habitat-report warning" : "habitat-report";
+  reportEl.innerHTML = issues.length > 0
+    ? `<strong>⚠️ Issues for ${activeFrog.name}:</strong><br>• ` + issues.join("<br>• ")
+    : `✅ <strong>Great habitat!</strong> ${activeFrog.name} feels right at home.`;
 
   document.getElementById("gameover-overlay").classList.toggle("hidden", state.alive);
   document.getElementById("death-reason").textContent = state.deathReason;
@@ -606,82 +474,87 @@ function updateUI() {
   saveState();
 }
 
-// --- 9. SAVE, LOAD & RESET ---
-function saveState() {
-  localStorage.setItem("tomatoFrogSaveV3", JSON.stringify(state));
-}
-
+// --- SAVE, LOAD & RESET ---
+function saveState() { localStorage.setItem("tomatoFrogSaveV5", JSON.stringify(state)); }
 function loadState() {
-  const saved = localStorage.getItem("tomatoFrogSaveV3");
+  const saved = localStorage.getItem("tomatoFrogSaveV5");
   if (!saved) return structuredClone(DEFAULT_STATE);
   const parsed = JSON.parse(saved);
   return {
     ...structuredClone(DEFAULT_STATE),
     ...parsed,
+    frogs: Array.isArray(parsed.frogs) && parsed.frogs.length ? parsed.frogs : structuredClone(DEFAULT_STATE.frogs),
     dirtSpots: Array.isArray(parsed.dirtSpots) ? parsed.dirtSpots : [],
-    habitat: {
-      ...DEFAULT_STATE.habitat,
-      ...(parsed.habitat || {}),
-      decorPositions: (parsed.habitat && parsed.habitat.decorPositions) || {}
-    }
+    habitat: { ...DEFAULT_STATE.habitat, ...(parsed.habitat || {}), decorPositions: (parsed.habitat && parsed.habitat.decorPositions) || {} }
   };
 }
 
 function resetGame() {
   state = structuredClone(DEFAULT_STATE);
-  angryUntil = 0;
+  angryUntil = [0, 0];
   lastDecorKey = "";
-  showMessage("Adjust the tank sliders on the right, then place your egg!");
+  showMessage("Choose Boy or Girl and set the tank controls, then place your egg!");
   updateUI();
 }
 
-document.getElementById("reset-btn").addEventListener("click", () => {
-  if (confirm("Start over and rebuild your habitat?")) resetGame();
-});
+document.getElementById("reset-btn").addEventListener("click", () => { if (confirm("Start over and rebuild your habitat?")) resetGame(); });
 document.getElementById("btn-try-again").addEventListener("click", resetGame);
-document.getElementById("mute-btn").addEventListener("click", () => {
-  state.muted = !state.muted;
-  updateUI();
-});
+document.getElementById("mute-btn").addEventListener("click", () => { state.muted = !state.muted; updateUI(); });
 
-// --- 10. GAME LOOP (Every 3 seconds) ---
+// --- MAIN GAME LOOP (Every 3 seconds — Independent Per-Frog Simulation) ---
 setInterval(() => {
   if (!state.started || !state.alive) return;
-
   const h = state.habitat;
-  const { healthDelta, happinessDelta, issues } = evaluateHabitat();
 
-  state.hunger = clamp(state.hunger - (1.0 + state.stage * 0.35));
+  state.frogs.forEach((f, idx) => {
+    const { healthDelta, happinessDelta, issues } = evaluateHabitat(f);
+    const inWater = isSpotInWater(f.x);
 
-  let moistureDrain = 1.4;
-  if (h.airTemp === "hot") moistureDrain += 1.5;
-  if (h.light === "bright") moistureDrain += 0.8;
-  if (h.waterLevel === "none") moistureDrain += 1.5;
-  if (h.decor.includes("moss")) moistureDrain *= 0.6;
-  state.humidity = clamp(state.humidity - moistureDrain);
+    f.hunger = clamp(f.hunger - (0.9 + f.stage * 0.3));
 
-  let extraMood = (state.hunger < 30 || state.humidity < 30) ? -2 : 0;
-  state.happiness = clamp(state.happiness - 0.8 + happinessDelta + extraMood);
-
-  // Dirt splotches (all over glass) & poop (on floor)
-  if (state.dirtSpots.length < 10 && Math.random() < 0.28) {
-    const isAquatic = STAGES[state.stage].needsAquatic;
-    if (!isAquatic && Math.random() < 0.35) {
-      // Poop stays on the floor
-      state.dirtSpots.push({
-        id: Date.now() + Math.random(),
-        type: "poop",
-        x: 12 + Math.random() * 76,
-        y: 44 + Math.random() * 24,
-        emoji: "💩"
-      });
+    // Swimming hydrates the frog! Burrowing slows down drying!
+    if (inWater) {
+      f.humidity = clamp(f.humidity + 2.5);
     } else {
-      // Realistic dirt/algae splotches all over the tank
+      let moistureDrain = f.burrowed ? 0.6 : 1.3;
+      if (h.airTemp === "hot") moistureDrain += 1.5;
+      if (h.light === "bright") moistureDrain += 0.8;
+      if (h.waterLevel === "none") moistureDrain += 1.5;
+      if (h.decor.includes("moss")) moistureDrain *= 0.6;
+      f.humidity = clamp(f.humidity - moistureDrain);
+    }
+
+    const extraMood = (f.hunger < 30 || f.humidity < 30) ? -2 : 0;
+    f.happiness = clamp(f.happiness - 0.7 + happinessDelta + extraMood);
+
+    let extraHealthLoss = 0;
+    if (f.hunger < 15) extraHealthLoss -= 3;
+    if (f.humidity < 15) extraHealthLoss -= 3;
+    f.health = clamp(f.health + healthDelta + extraHealthLoss);
+
+    if (f.health <= 0) {
+      state.alive = false;
+      state.deathReason = issues.length > 0 ? `${f.name}: ${issues[0]}` : `${f.name} got too hungry or dry.`;
+      playSound(180, "sawtooth", 0.35);
+    } else if (f.health < 45 && issues.length > 0) {
+      showMessage(`⚠️ ${f.name} is sick! ${issues[0]}`);
+    } else if (f.health >= 70 && f.hunger >= 55 && f.humidity >= 55 && f.happiness >= 50) {
+      growFrog(idx, 3.2);
+    }
+  });
+
+  // Dirt splotches & poop
+  if (state.dirtSpots.length < 20 && Math.random() < 0.25) {
+    const hasLand = state.frogs.some(f => !STAGES[f.stage].needsAquatic);
+    if (hasLand && Math.random() < 0.32) {
+      const poopX = 48 + Math.random() * 38;
+      state.dirtSpots.push({ id: Date.now() + Math.random(), type: "poop", x: poopX, y: getGroundHeightAt(poopX) - 10, emoji: "💩" });
+    } else {
       state.dirtSpots.push({
         id: Date.now() + Math.random(),
-        type: isAquatic ? "algae" : "splotch",
-        x: 8 + Math.random() * 80,
-        y: 55 + Math.random() * 235,
+        type: hasLand ? "splotch" : "algae",
+        x: 6 + Math.random() * 84,
+        y: 60 + Math.random() * 440,
         w: 24 + Math.round(Math.random() * 28),
         h: 18 + Math.round(Math.random() * 24),
         rot: Math.round(Math.random() * 360)
@@ -689,238 +562,236 @@ setInterval(() => {
     }
   }
 
-  let extraHealthLoss = 0;
-  if (state.hunger < 15) extraHealthLoss -= 3;
-  if (state.humidity < 15) extraHealthLoss -= 3;
-  state.health = clamp(state.health + healthDelta + extraHealthLoss);
+  // Occasional Wild Bug Visitor!
+  if (Math.random() < 0.12 && !fxLayer.querySelector(".wild-bug") && state.frogs.some(f => f.stage >= 2)) {
+    spawnWildBug();
+  }
 
   if (h.waterTemp === "boiling" && h.waterLevel !== "none") spawnFX("♨️", 2);
   if (h.waterTemp === "frozen" && h.waterLevel !== "none") spawnFX("❄️", 2);
 
-  if (state.health <= 0) {
-    state.alive = false;
-    state.deathReason = issues.length > 0 ? `Cause: ${issues[0]}` : `${state.frogName} got too hungry or dry.`;
-    playSound(180, "sawtooth", 0.35);
-  } else if (state.health < 45 && issues.length > 0) {
-    showMessage(`⚠️ Sick! ${issues[0]}`);
-  } else if (state.health >= 70 && state.hunger > 50 && state.humidity > 50) {
-    addGrowth(2.5);
-  }
-
+  updateClutchTick();
   updateUI();
 }, 3000);
 
-// --- 11. LIVING PET ENGINE (Tap Glass, Roaming, Poking & Silly Tricks) ---
-function moveFrogTo(targetX) {
-  frogArt.classList.toggle("facing-left", targetX < currentFrogX);
-  currentFrogX = targetX;
-  frogContainer.style.left = targetX + "%";
-  if (!STAGES[state.stage].needsAquatic) {
-    frogContainer.classList.remove("hop");
-    void frogContainer.offsetWidth;
-    frogContainer.classList.add("hop");
-  }
+// --- WILD BUG VISITOR (Interactive Free Snack!) ---
+function spawnWildBug() {
+  const bug = document.createElement("div");
+  bug.className = "wild-bug";
+  bug.textContent = Math.random() < 0.5 ? "🪰" : "🦋";
+  const bx = 48 + Math.random() * 40;
+  bug.style.left = bx + "%";
+  bug.style.bottom = (260 + Math.random() * 160) + "px";
+  bug.title = "Tap to feed a frog!";
+
+  bug.addEventListener("click", (e) => {
+    e.stopPropagation();
+    bug.remove();
+    const idx = state.frogs.findIndex(f => f.stage >= 2);
+    if (idx === -1) return;
+    const f = state.frogs[idx];
+    f.burrowed = false;
+    moveFrog(idx, bx);
+    f.hunger = clamp(f.hunger + 12);
+    f.happiness = clamp(f.happiness + 8);
+    playSound(640, "triangle", 0.14);
+    spawnFX("👅", 1, bx);
+    spawnFX("😋", 2, bx);
+    showMessage(`${f.name}: "${getRandomLine(SPEECH_LINES.wildBug)}"`);
+    updateUI();
+  });
+
+  fxLayer.appendChild(bug);
+  setTimeout(() => { if (bug.parentNode) bug.remove(); }, 7500);
 }
 
+// --- INTERACTIONS, SWIMMING, HILL BURROWING & TRICKS ---
 tankEl.addEventListener("click", (e) => {
-  if (!state.started || !state.alive || state.stage === 0 || justDragged) return;
-  if (e.target.closest("#frog-container, .dirt-spot, .decor-item, .gameover-overlay")) return;
+  if (!state.started || !state.alive || justDragged) return;
+  if (e.target.closest(".frog-container, .dirt-spot, .dirt-splotch, .decor-item, .wild-bug, .gameover-overlay")) return;
 
   const rect = tankEl.getBoundingClientRect();
-  const tapX = Math.max(12, Math.min(88, ((e.clientX - rect.left) / rect.width) * 100));
-  frogContainer.classList.remove("burrowed");
-  moveFrogTo(tapX);
-  playSound(490, "sine", 0.08);
-  spawnFX("👋", 1, tapX);
-  showMessage(`${state.frogName}: "${getRandomLine(SPEECH_LINES.glassTap)}"`);
+  const tapX = Math.max(10, Math.min(90, ((e.clientX - rect.left) / rect.width) * 100));
+  const tappedWater = isSpotInWater(tapX);
+
+  state.frogs.forEach((f, idx) => {
+    if (f.stage === 0) return;
+    // Tadpoles stay in water; Froglets/Adults can go anywhere (including swimming!)
+    if (STAGES[f.stage].needsAquatic && !tappedWater) return;
+    f.burrowed = false;
+    moveFrog(idx, Math.max(10, Math.min(90, tapX + idx * 8)));
+  });
+
+  playSound(tappedWater ? 340 : 490, "sine", 0.08);
+  spawnFX(tappedWater ? "💦" : "👋", 1, tapX);
+  const active = state.frogs[state.selectedFrog] || state.frogs[0];
+  showMessage(`${active.name}: "${getRandomLine(tappedWater ? SPEECH_LINES.swimming : SPEECH_LINES.glassTap)}"`);
+  updateUI();
 });
 
-frogContainer.addEventListener("click", (e) => {
-  e.stopPropagation();
-  if (!state.started || !state.alive) return;
+function handleFrogPoke(idx) {
+  const f = state.frogs[idx];
+  if (!state.started || !state.alive || !f) return;
 
-  frogContainer.classList.remove("burrowed");
-  pokeCount++;
-  clearTimeout(pokeResetTimer);
-  pokeResetTimer = setTimeout(() => { pokeCount = 0; }, 3500);
+  state.selectedFrog = idx;
+  f.burrowed = false;
+  pokeCounts[idx]++;
+  clearTimeout(pokeTimers[idx]);
+  pokeTimers[idx] = setTimeout(() => { pokeCounts[idx] = 0; }, 3500);
 
-  if (pokeCount >= 4) {
-    angryUntil = Date.now() + 5000;
-    state.happiness = clamp(state.happiness - 6);
-    frogArt.classList.add("puffed");
+  const { art } = frogEls[idx];
+  if (pokeCounts[idx] >= 4) {
+    angryUntil[idx] = Date.now() + 5000;
+    f.happiness = clamp(f.happiness - 6);
+    art.classList.add("puffed");
     playSound(140, "sawtooth", 0.22);
-    spawnFX("💢", 3);
-    showMessage(`HEY! Stop poking ${state.frogName}! *Puffs up angrily!*`);
-    setTimeout(() => frogArt.classList.remove("puffed"), 900);
+    spawnFX("💢", 3, f.x);
+    showMessage(`HEY! Stop poking ${f.name}! *Puffs up angrily!*`);
+    setTimeout(() => art.classList.remove("puffed"), 900);
     setTimeout(() => updateUI(), 5100);
     updateUI();
     return;
   }
 
-  state.happiness = clamp(state.happiness + 4);
-  if (state.stage >= 3) {
-    frogArt.classList.add("puffed");
+  f.happiness = clamp(f.happiness + 4);
+  if (f.stage >= 3) {
+    art.classList.add("puffed");
     playSound(190, "triangle", 0.18);
-    spawnFX("🍅", 2);
-    showMessage(`Ribbit! ${state.frogName} puffed up like a plump tomato!`);
-    setTimeout(() => frogArt.classList.remove("puffed"), 500);
-  } else if (state.stage === 0) {
+    spawnFX("🍅", 2, f.x);
+    showMessage(`Ribbit! ${f.name} puffed up like a plump tomato!`);
+    setTimeout(() => art.classList.remove("puffed"), 500);
+  } else if (f.stage === 0) {
     playSound(520, "sine", 0.1);
-    spawnFX("🫧", 2);
-    showMessage(`${state.frogName}'s egg wiggles gently!`);
+    spawnFX("🫧", 2, f.x);
+    showMessage(`${f.name}'s egg wiggles gently!`);
   } else {
-    moveFrogTo(20 + Math.random() * 60);
+    const [minX, maxX] = getZoneRange(f, false);
+    moveFrog(idx, minX + Math.random() * (maxX - minX));
     playSound(460, "sine", 0.12);
-    spawnFX("❤️", 2);
-    showMessage(`Boing! ${state.frogName} is zooming around!`);
+    spawnFX("❤️", 2, f.x);
+    showMessage(`Boing! ${f.name} is zooming around!`);
   }
   updateUI();
-});
+}
 
+frogEls[0].container.addEventListener("click", (e) => { e.stopPropagation(); handleFrogPoke(0); });
+frogEls[1].container.addEventListener("click", (e) => { e.stopPropagation(); handleFrogPoke(1); });
+
+// Autonomous Roaming: Swim in Pond OR Hop & Burrow on the Hill!
 setInterval(() => {
-  if (!state.started || !state.alive || state.stage === 0 || state.health < 45) return;
-  const isLand = !STAGES[state.stage].needsAquatic;
-  if (isLand && Math.random() < 0.28) {
-    frogContainer.classList.add("burrowed");
-    showMessage(`${state.frogName} burrowed into the floor for a cozy rest...`);
-  } else {
-    frogContainer.classList.remove("burrowed");
-    moveFrogTo(18 + Math.random() * 64);
-  }
-}, 5000);
+  if (!state.started || !state.alive) return;
+  const canDig = state.habitat.substrate === "soil" || state.habitat.substrate === "moss";
 
+  state.frogs.forEach((f, idx) => {
+    if (f.stage === 0 || f.health < 45) return;
+    const isLand = !STAGES[f.stage].needsAquatic;
+    const roll = Math.random();
+
+    if (isLand && canDig && !isSpotInWater(f.x) && roll < 0.24) {
+      // Burrow right into the dirt on the hill!
+      f.burrowed = true;
+      if (idx === state.selectedFrog) {
+        showMessage(`${f.name}: "${getRandomLine(SPEECH_LINES.burrowing)}"`);
+      }
+    } else if (isLand && state.habitat.groundLevel === "slope" && state.habitat.waterLevel !== "none" && roll > 0.78) {
+      // Go for a voluntary swim in the pond!
+      f.burrowed = false;
+      const [minX, maxX] = getZoneRange(f, true);
+      moveFrog(idx, minX + Math.random() * (maxX - minX));
+      if (idx === state.selectedFrog) {
+        showMessage(`${f.name}: "${getRandomLine(SPEECH_LINES.swimming)}"`);
+      }
+    } else {
+      f.burrowed = false;
+      const [minX, maxX] = getZoneRange(f, false);
+      moveFrog(idx, minX + Math.random() * (maxX - minX));
+    }
+  });
+  updateUI();
+}, 5500);
+
+// Silly Trick Engine
 function doSillyTrick() {
   if (!state.started || !state.alive) return;
-  if (state.stage === 0) {
-    playSound(500, "sine", 0.1);
-    spawnFX("🥚", 3);
-    showMessage(`${state.frogName} tried to do a backflip... but it's still an egg!`);
-    return;
-  }
+  const idx = state.selectedFrog;
+  const f = state.frogs[idx] || state.frogs[0];
+  if (f.stage === 0) { playSound(500, "sine", 0.1); spawnFX("🥚", 3, f.x); showMessage(`${f.name} tried to do a backflip... but it's still an egg!`); return; }
 
-  frogContainer.classList.remove("burrowed");
-  const isLand = !STAGES[state.stage].needsAquatic;
+  const { art } = frogEls[idx];
+  f.burrowed = false;
   const trick = Math.floor(Math.random() * 6);
-
   if (trick === 0) {
-    playSound(130, "sawtooth", 0.18);
-    spawnFX("🫧", 3);
-    spawnFX("💨", 2);
-    showMessage(`*PFFFT!* ${state.frogName} tooted a bubble and blamed the driftwood!`);
-  } else if (trick === 1 && isLand) {
-    frogArt.classList.add("pancake");
-    playSound(240, "sine", 0.15);
-    showMessage(`${state.frogName} flattened into a Tomato Pancake. Do not disturb.`);
-    setTimeout(() => frogArt.classList.remove("pancake"), 3000);
+    playSound(130, "sawtooth", 0.18); spawnFX("🫧", 3, f.x); spawnFX("💨", 2, f.x);
+    showMessage(`*PFFFT!* ${f.name} tooted a bubble and blamed the driftwood!`);
+  } else if (trick === 1 && !STAGES[f.stage].needsAquatic) {
+    art.classList.add("pancake"); playSound(240, "sine", 0.15);
+    showMessage(`${f.name} flattened into a Tomato Pancake. Do not disturb.`);
+    setTimeout(() => art.classList.remove("pancake"), 3000);
   } else if (trick === 2) {
-    showMessage(`⚡ ZOOMIES! ${state.frogName} has way too much energy!`);
-    moveFrogTo(16);
-    setTimeout(() => moveFrogTo(82), 450);
-    setTimeout(() => moveFrogTo(50), 900);
+    const [minX, maxX] = getZoneRange(f, false);
+    showMessage(`⚡ ZOOMIES! ${f.name} has way too much energy!`);
+    moveFrog(idx, minX); setTimeout(() => moveFrog(idx, maxX), 450); setTimeout(() => moveFrog(idx, (minX + maxX) / 2), 900);
   } else if (trick === 3) {
-    frogArt.classList.remove("spin-trick");
-    void frogArt.offsetWidth;
-    frogArt.classList.add("spin-trick");
-    playSound(520, "triangle", 0.12);
-    setTimeout(() => playSound(740, "triangle", 0.15), 180);
-    spawnFX("🌟", 4);
-    showMessage(`WHOA! ${state.frogName} did a 360° Tomato Flip! 10/10!`);
+    art.classList.remove("spin-trick"); void art.offsetWidth; art.classList.add("spin-trick");
+    playSound(520, "triangle", 0.12); setTimeout(() => playSound(740, "triangle", 0.15), 180); spawnFX("🌟", 4, f.x);
+    showMessage(`WHOA! ${f.name} did a 360° Tomato Flip! 10/10!`);
   } else if (trick === 4) {
-    frogArt.classList.add("drama-faint");
-    playSound(280, "sine", 0.12);
-    setTimeout(() => playSound(180, "sine", 0.25), 140);
-    spawnFX("🎭", 2);
-    showMessage(`${state.frogName} dramatically fainted! "Bring crickets to revive me..."`);
-    setTimeout(() => frogArt.classList.remove("drama-faint"), 2800);
+    art.classList.add("drama-faint"); playSound(280, "sine", 0.12); setTimeout(() => playSound(180, "sine", 0.25), 140); spawnFX("🎭", 2, f.x);
+    showMessage(`${f.name} dramatically fainted! "Bring crickets to revive me..."`);
+    setTimeout(() => art.classList.remove("drama-faint"), 2800);
   } else {
-    frogArt.classList.remove("wiggle-dance");
-    void frogArt.offsetWidth;
-    frogArt.classList.add("wiggle-dance");
-    playSound(392, "triangle", 0.16);
-    setTimeout(() => playSound(494, "triangle", 0.16), 180);
-    setTimeout(() => playSound(587, "triangle", 0.28), 360);
-    spawnFX("🎵", 5);
-    showMessage(`🎶 "RIBBIT-AAAAH!" ${state.frogName} is singing frog opera!`);
+    art.classList.remove("wiggle-dance"); void art.offsetWidth; art.classList.add("wiggle-dance");
+    playSound(392, "triangle", 0.16); setTimeout(() => playSound(494, "triangle", 0.16), 180); setTimeout(() => playSound(587, "triangle", 0.28), 360); spawnFX("🎵", 5, f.x);
+    showMessage(`🎶 "RIBBIT-AAAAH!" ${f.name} is singing frog opera!`);
   }
 }
 
 document.getElementById("btn-trick").addEventListener("click", () => {
-  state.happiness = clamp(state.happiness + 4);
+  const f = state.frogs[state.selectedFrog];
+  if (f) f.happiness = clamp(f.happiness + 3);
   doSillyTrick();
   updateUI();
 });
 
-// --- 12. DIRT, NAMING, CHATTER & EASTER EGGS ---
-function renderDirt() {
-  dirtLayer.innerHTML = "";
-  state.dirtSpots.forEach(spot => {
-    const el = document.createElement("div");
-
-    if (spot.type === "poop" || spot.emoji === "💩") {
-      el.className = "dirt-spot";
-      el.textContent = "💩";
-    } else {
-      el.className = `dirt-splotch type-${spot.type || "splotch"}`;
-      el.style.width = (spot.w || 30) + "px";
-      el.style.height = (spot.h || 24) + "px";
-      el.style.transform = `rotate(${spot.rot || 0}deg)`;
-    }
-
-    el.title = "Click to scrub!";
-    el.style.left = spot.x + "%";
-    el.style.bottom = spot.y + "px";
-
-    el.addEventListener("click", (e) => {
-      e.stopPropagation();
-      state.dirtSpots = state.dirtSpots.filter(s => s.id !== spot.id);
-      state.happiness = clamp(state.happiness + 3);
-      playSound(680, "sine", 0.09);
-      spawnFX("🫧", 2, spot.x);
-      showMessage(spot.type === "slime" ? "Wiped away the snail slime! ✨" : "Scrubbed it clean! ✨");
-      updateUI();
-    });
-
-    dirtLayer.appendChild(el);
-  });
+// Rename Frog 1 & Frog 2
+function renameFrog(idx) {
+  const f = state.frogs[idx];
+  if (!f) return;
+  const newName = prompt("What would you like to name your tomato frog?", f.name);
+  if (!newName || !newName.trim()) return;
+  f.name = newName.trim().slice(0, 16);
+  const lower = f.name.toLowerCase();
+  f.hat = (lower.includes("king") || lower.includes("queen")) ? "crown" : (lower.includes("cool") || lower.includes("rad")) ? "shades" : "";
+  showMessage(f.hat === "crown" ? `👑 All hail ${f.name}, Royalty of the Tank!` : f.hat === "shades" ? `🕶️ ${f.name} is looking way too cool!` : `Say hello to ${f.name}! 🍅`);
+  playSound(520, "triangle", 0.14);
+  updateUI();
 }
+document.getElementById("name-btn").addEventListener("click", () => renameFrog(0));
+document.getElementById("name-btn-2").addEventListener("click", () => renameFrog(1));
 
-document.getElementById("name-btn").addEventListener("click", () => {
-  const newName = prompt("What would you like to name your tomato frog?", state.frogName);
-  if (newName && newName.trim() !== "") {
-    state.frogName = newName.trim().slice(0, 16);
-    const lower = state.frogName.toLowerCase();
-    if (lower.includes("king") || lower.includes("queen")) {
-      state.hat = "crown";
-      showMessage(`👑 All hail ${state.frogName}, Royalty of the Tank!`);
-    } else if (lower.includes("cool") || lower.includes("rad")) {
-      state.hat = "shades";
-      showMessage(`🕶️ ${state.frogName} is looking way too cool!`);
-    } else {
-      state.hat = "";
-      showMessage(`Say hello to ${state.frogName}! 🍅`);
-    }
-    playSound(520, "triangle", 0.14);
-    updateUI();
-  }
-});
-
+// Periodic Chatter
 setInterval(() => {
-  if (!state.started || !state.alive || state.health < 45 || Date.now() < angryUntil) return;
-  if (state.dirtSpots.length >= 3) return showMessage(`${state.frogName}: "${getRandomLine(SPEECH_LINES.dirty)}"`);
-  if (state.humidity < 35) return showMessage(`${state.frogName}: "${getRandomLine(SPEECH_LINES.dry)}"`);
-  if (state.hunger < 35) return showMessage(`${state.frogName}: "${getRandomLine(SPEECH_LINES.hungry)}"`);
-  if (state.stage >= 1 && Math.random() < 0.35) return doSillyTrick();
-  showMessage(`${state.frogName}: "${getRandomLine(SPEECH_LINES.idle[state.stage])}"`);
+  if (!state.started || !state.alive) return;
+  const f = state.frogs[state.selectedFrog] || state.frogs[0];
+  if (f.health < 45 || Date.now() < angryUntil[state.selectedFrog]) return;
+  if (state.dirtSpots.length >= 10) return showMessage(`${f.name}: "${getRandomLine(SPEECH_LINES.dirty)}"`);
+  if (f.humidity < 35) return showMessage(`${f.name}: "${getRandomLine(SPEECH_LINES.dry)}"`);
+  if (f.hunger < 35) return showMessage(`${f.name}: "${getRandomLine(SPEECH_LINES.hungry)}"`);
+  if (state.frogs.length > 1 && Math.random() < 0.35) {
+    return showMessage(getRandomLine(SPEECH_LINES.twoFrogs).replace("{f1}", state.frogs[0].name).replace("{f2}", state.frogs[1].name));
+  }
+  if (f.stage >= 1 && Math.random() < 0.35) return doSillyTrick();
+  showMessage(`${f.name}: "${getRandomLine(SPEECH_LINES.idle[f.stage])}"`);
 }, 8000);
 
-// Easter Egg 1: Tap the tomato in the title 5 times
+// Easter Eggs
 let tomatoTaps = 0;
 document.getElementById("secret-tomato").addEventListener("click", () => {
   tomatoTaps++;
   playSound(400 + tomatoTaps * 60, "sine", 0.08);
   if (tomatoTaps === 5) {
     tomatoTaps = 0;
-    state.happiness = clamp(state.happiness + 15);
+    state.frogs.forEach(f => { f.happiness = clamp(f.happiness + 15); });
     spawnFX("🍅", 10);
     playSound(784, "triangle", 0.25);
     showMessage("🎉 SECRET FOUND: Tomato Party!");
@@ -928,64 +799,102 @@ document.getElementById("secret-tomato").addEventListener("click", () => {
   }
 });
 
-// Easter Egg 2: Tap decor in the tank to find a Golden Beetle
 decorLayer.addEventListener("click", (e) => {
   if (justDragged || !e.target.classList.contains("decor-item") || !state.started) return;
   if (Math.random() < 0.35) {
-    state.happiness = clamp(state.happiness + 10);
+    state.frogs.forEach(f => { f.happiness = clamp(f.happiness + 10); });
     playSound(700, "triangle", 0.16);
     spawnFX("🪲", 3);
     showMessage("✨ SECRET: You found a shiny Golden Beetle hiding there!");
     updateUI();
-  } else {
-    playSound(320, "sine", 0.08);
-    spawnFX("👀", 1);
-  }
+  } else { playSound(320, "sine", 0.08); spawnFX("👀", 1); }
 });
 
-// --- 13. CRAWLING TANK SNAIL & SLIME TRAIL ---
-setInterval(() => {
-  if (!state.started || !state.alive) return;
-  if (!state.habitat.decor.includes("snail")) return;
-  if (activeDrag && activeDrag.id === "snail") return;
+// =========================================================
+// BREEDING CLUTCH & HILARIOUS FROGLET SCREEN SWARM
+// =========================================================
+function renderClutch() {
+  clutchLayer.innerHTML = "";
+  if (!state.clutch) return;
+  const type = state.clutch.stage === 0 ? "egg" : "tadpole";
+  const count = state.clutch.stage === 0 ? 7 : 8;
+  for (let i = 0; i < count; i++) {
+    const el = document.createElement("div");
+    el.className = "clutch-item";
+    el.innerHTML = getMiniBabySVG(type);
+    el.style.left = (7 + (i % 4) * 6 + Math.random() * 2) + "%";
+    el.style.bottom = (82 + Math.floor(i / 4) * 30) + "px";
+    el.style.animationDelay = (i * 0.22) + "s";
+    clutchLayer.appendChild(el);
+  }
+}
 
-  const snailEl = decorLayer.querySelector('.decor-item[data-id="snail"]');
-  if (!snailEl) return;
+function updateClutchTick() {
+  if (state.frogs.length < 2) return;
+  const [f1, f2] = state.frogs;
+  if (f1.health < 65 || f2.health < 65) return;
 
-  snailEl.classList.add("snail-crawl");
+  const isPair = f1.gender !== f2.gender;
+  const bothAdults = f1.stage === 4 && f2.stage === 4;
 
-  const curX = parseFloat(snailEl.style.left) || 46;
-  const curY = parseFloat(snailEl.style.bottom) || 58;
-
-  // Leave a shiny slime trail behind (capped so it doesn't flood the tank)
-  if (state.dirtSpots.length < 12 && Math.random() < 0.7) {
-    state.dirtSpots.push({
-      id: Date.now() + Math.random(),
-      type: "slime",
-      x: curX + 1,
-      y: curY + 6,
-      w: 22 + Math.round(Math.random() * 14),
-      h: 10 + Math.round(Math.random() * 8),
-      rot: Math.round(Math.random() * 40 - 20)
-    });
-    renderDirt();
+  if (!state.clutch && isPair && bothAdults && Math.random() < 0.14) {
+    state.clutch = { stage: 0, progress: 0 };
+    playSound(660, "triangle", 0.2);
+    spawnFX("❤️", 5, 22);
+    showMessage(`🥚 OH! ${f1.name} & ${f2.name} laid a bunch of tiny eggs in the water!`);
+    return;
   }
 
-  // Pick a new nearby spot to slowly crawl to
-  const nextX = Math.max(8, Math.min(84, curX + (Math.random() * 34 - 17)));
-  const nextY = Math.max(48, Math.min(250, curY + (Math.random() * 70 - 35)));
+  if (!state.clutch) return;
+  state.clutch.progress += 14;
 
-  // Flip snail emoji to face the direction it's crawling (🐌 naturally faces left)
-  snailEl.style.transform = nextX > curX ? "scaleX(-1)" : "scaleX(1)";
-  snailEl.style.left = nextX.toFixed(1) + "%";
-  snailEl.style.bottom = Math.round(nextY) + "px";
+  if (state.clutch.progress >= 100) {
+    if (state.clutch.stage === 0) {
+      state.clutch.stage = 1;
+      state.clutch.progress = 0;
+      playSound(540, "triangle", 0.16);
+      showMessage("The bonus eggs hatched into a swarm of tiny tadpoles!");
+    } else {
+      state.clutch = null;
+      launchFrogletSwarm();
+    }
+  }
+}
 
-  state.habitat.decorPositions.snail = {
-    left: snailEl.style.left,
-    bottom: snailEl.style.bottom
-  };
-  saveState();
-}, 4500);
+function launchFrogletSwarm() {
+  showMessage("🐸💨 FROGLET SWARM!! The babies grew legs and are escaping everywhere!!");
+  const rect = tankEl.getBoundingClientRect();
 
-// Initial render
+  for (let i = 0; i < 28; i++) {
+    setTimeout(() => {
+      const froglet = document.createElement("div");
+      froglet.className = "swarm-froglet";
+      froglet.innerHTML = getMiniBabySVG("froglet");
+      froglet.style.left = (rect.left + 40 + Math.random() * 140) + "px";
+      froglet.style.top = (rect.bottom - 140) + "px";
+      document.body.appendChild(froglet);
+
+      playSound(420 + Math.random() * 320, "triangle", 0.08);
+
+      for (let hop = 1; hop <= 3; hop++) {
+        setTimeout(() => {
+          froglet.style.left = (Math.random() * (window.innerWidth - 60)) + "px";
+          froglet.style.top = (Math.random() * (window.innerHeight - 60)) + "px";
+          froglet.style.transform = `rotate(${Math.random() * 360 - 180}deg) scale(${0.8 + Math.random() * 0.7})`;
+        }, hop * 520);
+      }
+
+      setTimeout(() => {
+        const exitLeft = Math.random() < 0.5 ? -120 : window.innerWidth + 120;
+        froglet.style.left = exitLeft + "px";
+        froglet.style.top = "-120px";
+        setTimeout(() => froglet.remove(), 550);
+      }, 2150);
+    }, i * 75);
+  }
+}
+
+// --- BOOT GAME ---
+setupHabitatControls();
+startSnailLoop();
 updateUI();
