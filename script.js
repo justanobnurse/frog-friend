@@ -613,13 +613,27 @@ function loadState() {
   const saved = localStorage.getItem("tomatoFrogSaveV5");
   if (!saved) return structuredClone(DEFAULT_STATE);
   const parsed = JSON.parse(saved);
+  const rawDecor = (parsed.habitat && Array.isArray(parsed.habitat.decor)) ? parsed.habitat.decor : [];
+  const migratedDecor = rawDecor.map((d, i) => {
+    if (typeof d === "string") {
+      const meta = DECOR_OPTIONS.find(o => o.id === d) || { pos: { left: "50%", bottom: "120px" } };
+      const savedPos = (parsed.habitat.decorPositions && parsed.habitat.decorPositions[d]) || meta.pos;
+      return { uid: `d_mig_${i}_${d}`, type: d, left: savedPos.left, bottom: savedPos.bottom };
+    }
+    return d;
+  });
   return {
     ...structuredClone(DEFAULT_STATE),
     ...parsed,
     frogs: Array.isArray(parsed.frogs) && parsed.frogs.length ? parsed.frogs : structuredClone(DEFAULT_STATE.frogs),
     dirtSpots: Array.isArray(parsed.dirtSpots) ? parsed.dirtSpots : [],
     speechHistory: Array.isArray(parsed.speechHistory) ? parsed.speechHistory : [],
-    habitat: { ...DEFAULT_STATE.habitat, ...(parsed.habitat || {}), decorPositions: (parsed.habitat && parsed.habitat.decorPositions) || {} }
+    habitat: {
+      ...DEFAULT_STATE.habitat,
+      ...(parsed.habitat || {}),
+      decor: migratedDecor,
+      decorPositions: (parsed.habitat && parsed.habitat.decorPositions) || {}
+    }
   };
 }
 
@@ -652,7 +666,7 @@ setInterval(() => {
       if (h.airTemp === "hot") moistureDrain += 1.5;
       if (h.light === "bright") moistureDrain += 0.8;
       if (h.waterLevel === "none") moistureDrain += 1.5;
-      if (h.decor.includes("moss")) moistureDrain *= 0.6;
+      if (h.decor.some(d => d.type === "moss")) moistureDrain *= 0.6;
       f.humidity = clamp(f.humidity - moistureDrain);
     }
 
@@ -728,7 +742,6 @@ function spawnWildBug() {
 
   bug.addEventListener("click", (e) => {
     e.stopPropagation();
-    // Use selected frog if it has legs/tongue, otherwise pick the other frog
     let idx = state.selectedFrog;
     if (!state.frogs[idx] || state.frogs[idx].stage < 2) {
       idx = state.frogs.findIndex(f => f.stage >= 2);
@@ -934,7 +947,7 @@ setInterval(() => {
   showMessage(`${f.name}: "${getRandomLine(SPEECH_LINES.idle[f.stage])}"`);
 }, 8000);
 
-// Easter Eggs
+// Easter Egg 1: Tap the tomato in the title 5 times -> TOMATO PARTY PARADE!
 let tomatoTaps = 0;
 document.getElementById("secret-tomato").addEventListener("click", () => {
   tomatoTaps++;
@@ -942,23 +955,48 @@ document.getElementById("secret-tomato").addEventListener("click", () => {
   if (tomatoTaps === 5) {
     tomatoTaps = 0;
     state.frogs.forEach(f => { f.happiness = clamp(f.happiness + 15); });
-    spawnFX("🍅", 10);
-    playSound(784, "triangle", 0.25);
-    showMessage("🎉 SECRET FOUND: Tomato Party!");
+    launchTomatoParty();
     updateUI();
   }
 });
 
-decorLayer.addEventListener("click", (e) => {
-  if (justDragged || !e.target.classList.contains("decor-item") || !state.started) return;
-  if (Math.random() < 0.35) {
-    state.frogs.forEach(f => { f.happiness = clamp(f.happiness + 10); });
-    playSound(700, "triangle", 0.16);
-    spawnFX("🪲", 3);
-    showMessage("✨ SECRET: You found a shiny Golden Beetle hiding there!");
-    updateUI();
-  } else { playSound(320, "sine", 0.08); spawnFX("👀", 1); }
-});
+function launchTomatoParty() {
+  showMessage("🎉🎩 SECRET FOUND: FANCY TOMATO FROG PARTY!! 🎈🎊");
+
+  // Festive synth fanfare
+  [523, 659, 784, 1046].forEach((freq, i) => {
+    setTimeout(() => playSound(freq, "triangle", 0.16), i * 110);
+  });
+
+  const colors = ["#ff6b6b", "#ffd43b", "#4dabf7", "#51cf66", "#cc5de8", "#ff922b"];
+
+  // 1. Rain colorful confetti!
+  for (let i = 0; i < 65; i++) {
+    setTimeout(() => {
+      const c = document.createElement("div");
+      c.className = "confetti-piece";
+      c.style.left = (Math.random() * 100) + "vw";
+      c.style.width = (7 + Math.random() * 7) + "px";
+      c.style.height = (10 + Math.random() * 10) + "px";
+      c.style.background = colors[Math.floor(Math.random() * colors.length)];
+      c.style.animationDuration = (2.4 + Math.random() * 2.2) + "s";
+      document.body.appendChild(c);
+      setTimeout(() => c.remove(), 4800);
+    }, i * 45);
+  }
+
+  // 2. Parade of dancing Tomato Frogs in Top Hats with Balloons!
+  for (let i = 0; i < 8; i++) {
+    setTimeout(() => {
+      const frog = document.createElement("div");
+      frog.className = "party-frog";
+      frog.style.bottom = (18 + Math.random() * 110) + "px";
+      frog.innerHTML = `<div class="party-frog-inner">${getPartyFrogSVG(colors[i % colors.length])}</div>`;
+      document.body.appendChild(frog);
+      setTimeout(() => frog.remove(), 5800);
+    }, i * 420);
+  }
+}
 
 // =========================================================
 // BREEDING CLUTCH (RARE!) & HILARIOUS FROGLET SCREEN SWARM
