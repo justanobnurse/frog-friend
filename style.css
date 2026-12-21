@@ -271,19 +271,6 @@ body {
   animation: lanternHalo 0.45s ease-in-out infinite;
 }
 
-/* Goofy glowing lightbulb bouncing around inside the belly */
-.frog-container.belly-glow::after {
-  content: "💡";
-  position: absolute;
-  bottom: 22px;
-  left: 50%;
-  font-size: 1.55rem;
-  pointer-events: none;
-  z-index: 3;
-  filter: drop-shadow(0 0 8px #ffffff);
-  animation: tummyBugBounce 0.6s ease-in-out infinite;
-}
-
 @keyframes bellyFireflyGlow {
   0%, 100% { fill: #ffe066; transform: scale(1.04); }
   50% { fill: #ffffff; transform: scale(1.14); }
@@ -292,12 +279,6 @@ body {
 @keyframes lanternHalo {
   0%, 100% { opacity: 0.7; transform: translateX(-50%) scale(0.92); }
   50% { opacity: 1; transform: translateX(-50%) scale(1.18); }
-}
-
-@keyframes tummyBugBounce {
-  0%, 100% { transform: translate(-50%, 0) rotate(-12deg) scale(0.95); }
-  35% { transform: translate(-35%, -8px) rotate(12deg) scale(1.15); }
-  70% { transform: translate(-65%, -4px) rotate(-8deg) scale(1.05); }
 }
 
 /* ================= FROGS & ANIMATIONS ================= */
@@ -309,7 +290,7 @@ body {
   cursor: pointer;
   z-index: 5;
   user-select: none;
-  transition: left 1s ease-in-out, bottom 0.6s ease, filter 0.4s ease;
+  transition: filter 0.4s ease;
 }
 .frog-container.floating { animation: swimFloat 2.6s ease-in-out infinite; }
 .frog-container.burrowed { opacity: 0.92; }
@@ -326,11 +307,11 @@ body {
 .frog-container.sick { filter: hue-rotate(65deg) saturate(0.65); animation: shiver 0.4s infinite !important; }
 .frog-container.angry { animation: angryShake 0.25s infinite !important; }
 .frog-container.tummy-ache { filter: hue-rotate(40deg) saturate(0.8); }
-.frog-container.hop { animation: hopAnim 0.45s ease !important; }
 .frog-container.selected-frog { filter: drop-shadow(0 0 10px rgba(255, 212, 59, 0.9)); }
 .frog-container.shedding { filter: saturate(0.45) brightness(1.18) contrast(0.9); }
 
 .frog-art { transition: transform 0.25s ease; }
+.frog-art.land-squash { animation: landSquash 0.24s ease-out; }
 .frog-art.facing-left { transform: scaleX(-1); }
 .frog-art.puffed { transform: scale(1.28); }
 .frog-art.facing-left.puffed { transform: scaleX(-1) scale(1.28); }
@@ -340,10 +321,14 @@ body {
 .frog-art.spin-trick { animation: spinFlip 0.7s ease-in-out; }
 .frog-art.wiggle-dance { animation: wiggleDance 0.35s ease-in-out 5; }
 
+@keyframes landSquash {
+  0% { transform: scale(1, 1); }
+  40% { transform: scale(1.16, 0.84) translateY(5px); }
+  100% { transform: scale(1, 1); }
+}
 @keyframes swimFloat { 0%, 100% { transform: translate(-50%, 0); } 50% { transform: translate(-50%, -14px); } }
 @keyframes shiver { 0%, 100% { transform: translateX(-50%) rotate(-3deg); } 50% { transform: translateX(-50%) rotate(3deg); } }
 @keyframes angryShake { 0%, 100% { transform: translateX(-50%) rotate(-4deg); } 50% { transform: translateX(-50%) rotate(4deg); } }
-@keyframes hopAnim { 0% { transform: translate(-50%, 0); } 45% { transform: translate(-50%, -50px); } 100% { transform: translate(-50%, 0); } }
 @keyframes spinFlip { 0% { transform: rotate(0deg) scale(1); } 50% { transform: rotate(180deg) scale(1.18); } 100% { transform: rotate(360deg) scale(1); } }
 @keyframes wiggleDance { 0%, 100% { transform: rotate(-10deg) scale(1.05); } 50% { transform: rotate(10deg) scale(1.05); } }
 
@@ -705,6 +690,9 @@ body {
   grid-template-columns: repeat(3, 1fr);
   gap: 8px;
   margin-bottom: 14px;
+  max-height: 360px;
+  overflow-y: auto;
+  padding-right: 4px;
 }
 .sticker-card {
   background: #f8f9fa;
@@ -728,10 +716,4 @@ body {
   background: radial-gradient(circle at 50% 50%, rgba(116, 165, 42, 0.28), rgba(66, 112, 24, 0.58));
   opacity: 0;
   transition: opacity 0.8s ease;
-}
-
-.sticker-grid {
-  max-height: 360px;
-  overflow-y: auto;
-  padding-right: 4px;
 }

@@ -2,248 +2,268 @@
 <html lang="en">
 
 <head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Tomato Frog Keeper</title>
-  <link rel="stylesheet" href="style.css" />
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Tomato Frog Keeper</title>
+    <link rel="stylesheet" href="style.css" />
 </head>
 
 <body>
-  <div class="game-wrapper">
-    <!-- ================= TOP HEADER ================= -->
-    <header class="top-bar">
-      <div class="title-group">
-        <h1><span id="secret-tomato" title="Hmm...">🍅</span> Tomato Frog Keeper</h1>
-        <span id="stage-badge" class="badge">Setup: Build Habitat</span>
-        <button id="name-btn" class="small-btn" title="Rename Frog 1">
-          ✏️ <span id="frog-name">Pip</span> <span id="frog-gender-icon">♂️</span>
-        </button>
-        <button id="name-btn-2" class="small-btn hidden" title="Rename Frog 2">
-          ✏️ <span id="frog2-name">Ruby</span> <span id="frog2-gender-icon">♀️</span>
-        </button>
-      </div>
-      <div class="header-controls">
-        <button id="weather-badge" class="small-btn weather-btn hidden" title="Click to change weather">☀️ Sunny</button>
-        <button id="btn-stickers" class="small-btn sticker-btn hidden">📖 Stickers (<span id="sticker-count">0/9</span>)</button>
-        <button id="btn-open-add-frog" class="small-btn add-frog-btn hidden">➕ Add 2nd Frog</button>
-        <button id="mute-btn" class="small-btn" title="Toggle Sound">🔊</button>
-        <button id="reset-btn" class="small-btn danger" title="Start Over">↺</button>
-      </div>
-    </header>
-
-    <!-- ================= MAIN LAYOUT ================= -->
-    <main class="main-grid">
-      <!-- LEFT: LARGE TANK & CARE BUTTONS -->
-      <section class="tank-section">
-        <div id="tank" class="tank">
-          <div id="light-overlay" class="light-overlay"></div>
-          <div id="grime-overlay" class="grime-overlay"></div>
-          <div id="water-layer" class="water-layer"></div>
-          <div id="substrate-layer" class="substrate-layer sub-soil ground-slope"></div>
-          <div id="decor-layer" class="decor-layer"></div>
-          <div id="dirt-layer" class="dirt-layer"></div>
-          <div id="clutch-layer" class="clutch-layer"></div>
-          <svg id="tongue-layer" class="tongue-layer"></svg>
-          <div id="fx-layer" class="fx-layer"></div>
-
-          <!-- Frog 1 -->
-          <div id="frog-container" class="frog-container hidden" title="Click me!">
-            <div id="frog-art" class="frog-art"></div>
-          </div>
-
-          <!-- Frog 2 (Unlocked when added) -->
-          <div id="frog2-container" class="frog-container hidden" title="Click me!">
-            <div id="frog2-art" class="frog-art"></div>
-          </div>
-
-          <!-- Speech / Status Bubble -->
-          <div id="message-bubble" class="message-bubble">
-            Choose Boy or Girl and set the tank controls, then place your egg!
-          </div>
-
-          <!-- Add 2nd Frog Modal -->
-          <div id="add-frog-modal" class="gameover-overlay hidden">
-            <div class="gameover-box">
-              <h2>🥚 Adopt a 2nd Frog!</h2>
-              <p>Give your new tank buddy a name and pick Boy or Girl:</p>
-              <input type="text" id="input-frog2-name" class="modal-input" placeholder="e.g. Ruby, King Hop..." maxlength="16" />
-              <div class="pill-group modal-pills" id="group-frog2-gender">
-                <button type="button" class="pill-btn active" data-val="girl">♀️ Girl</button>
-                <button type="button" class="pill-btn" data-val="boy">♂️ Boy</button>
-              </div>
-              <div class="modal-actions">
-                <button id="btn-confirm-add-frog" class="start-btn">🥚 Place 2nd Egg!</button>
-                <button id="btn-cancel-add-frog" class="small-btn">Cancel</button>
-              </div>
+    <div class="game-wrapper">
+        <!-- ================= TOP HEADER ================= -->
+        <header class="top-bar">
+            <div class="title-group">
+                <h1><span id="secret-tomato" title="Hmm...">🍅</span> Tomato Frog Keeper</h1>
+                <span id="stage-badge" class="badge">Setup: Build Habitat</span>
+                <button id="name-btn" class="small-btn" title="Rename Frog 1">
+                    ✏️ <span id="frog-name">Pip</span> <span id="frog-gender-icon">♂️</span>
+                </button>
+                <button id="name-btn-2" class="small-btn hidden" title="Rename Frog 2">
+                    ✏️ <span id="frog2-name">Ruby</span> <span id="frog2-gender-icon">♀️</span>
+                </button>
             </div>
-          </div>
-
-          <!-- Game Over Overlay -->
-          <div id="gameover-overlay" class="gameover-overlay hidden">
-            <div class="gameover-box">
-              <h2>💔 Oh no!</h2>
-              <p id="death-reason">Your frog didn't survive.</p>
-              <button id="btn-try-again" class="start-btn">↺ Rebuild Habitat & Try Again</button>
+            <div class="header-controls">
+                <button id="weather-badge" class="small-btn weather-btn hidden" title="Click to change weather">☀️
+                    Sunny</button>
+                <button id="btn-stickers" class="small-btn sticker-btn hidden">📖 Stickers (<span
+                        id="sticker-count">0/9</span>)</button>
+                <button id="btn-open-add-frog" class="small-btn add-frog-btn hidden">➕ Add 2nd Frog</button>
+                <button id="mute-btn" class="small-btn" title="Toggle Sound">🔊</button>
+                <button id="reset-btn" class="small-btn danger" title="Start Over">↺</button>
             </div>
-          </div>
+        </header>
 
-          <!-- Sticker Book Modal -->
-          <div id="sticker-modal" class="gameover-overlay hidden">
-            <div class="gameover-box sticker-box">
-              <h2>📖 Frog Sticker Book</h2>
-              <div id="sticker-grid" class="sticker-grid"></div>
-              <button id="btn-close-stickers" class="start-btn">Close</button>
-            </div>
-          </div>
-        </div>
+        <!-- ================= MAIN LAYOUT ================= -->
+        <main class="main-grid">
+            <!-- LEFT: LARGE TANK & CARE BUTTONS -->
+            <section class="tank-section">
+                <div id="tank" class="tank">
+                    <div id="light-overlay" class="light-overlay"></div>
+                    <div id="grime-overlay" class="grime-overlay"></div>
+                    <div id="water-layer" class="water-layer"></div>
+                    <div id="substrate-layer" class="substrate-layer sub-soil ground-slope"></div>
+                    <div id="decor-layer" class="decor-layer"></div>
+                    <div id="dirt-layer" class="dirt-layer"></div>
+                    <div id="clutch-layer" class="clutch-layer"></div>
+                    <svg id="tongue-layer" class="tongue-layer"></svg>
+                    <div id="fx-layer" class="fx-layer"></div>
 
-        <!-- Care Action Buttons -->
-        <div id="actions-bar" class="actions-bar disabled-bar">
-          <button id="btn-feed" class="action-btn feed">
-            <span class="icon">🦗</span>
-            <span id="feed-label">Feed</span>
-          </button>
-          <button id="btn-mist" class="action-btn mist">
-            <span class="icon">💦</span>
-            <span id="mist-label">Mist Tank</span>
-          </button>
-          <button id="btn-clean" class="action-btn clean">
-            <span class="icon">✨</span>
-            <span>Clean</span>
-          </button>
-          <button id="btn-play" class="action-btn play">
-            <span class="icon">❤️</span>
-            <span id="play-label">Gentle Pat</span>
-          </button>
-        </div>
+                    <!-- Frog 1 -->
+                    <div id="frog-container" class="frog-container hidden" title="Click me!">
+                        <div id="frog-art" class="frog-art"></div>
+                    </div>
 
-        <div class="fun-btn-row">
-          <button id="btn-trick" class="trick-btn" disabled>🎭 Silly Trick!</button>
-          <button id="btn-frenzy" class="frenzy-btn" disabled>🪰 Bug Frenzy! <span id="frenzy-best"></span></button>
-        </div>
+                    <!-- Frog 2 (Unlocked when added) -->
+                    <div id="frog2-container" class="frog-container hidden" title="Click me!">
+                        <div id="frog2-art" class="frog-art"></div>
+                    </div>
 
-        <!-- Live Habitat Report & Stage Tip -->
-        <div id="habitat-report" class="habitat-report hidden"></div>
-        <p id="stage-tip" class="tip-text">
-          Tip: Tap the pond to send your frog swimming, or tap wild bugs to zap them with your tongue!
-        </p>
-      </section>
+                    <!-- Speech / Status Bubble -->
+                    <div id="message-bubble" class="message-bubble">
+                        Choose Boy or Girl and set the tank controls, then place your egg!
+                    </div>
 
-      <!-- RIGHT: STATS, CHATTER LOG & TANK CONTROLS -->
-      <aside class="side-panel">
-        <!-- Frog Stats Card -->
-        <div id="panel-stats" class="card hidden">
-          <div class="stats-header">
-            <h2>📊 Frog Stats</h2>
-            <button id="btn-hat" class="small-btn hat-btn" title="Change Frog Hat">🎩 Hat</button>
-          </div>
-          <div id="frog-stats-tabs" class="frog-tabs hidden"></div>
-          <div id="frog-mood-banner" class="mood-banner">😊 Feeling great!</div>
-          <div id="craving-banner" class="craving-banner hidden"></div>
+                    <!-- Add 2nd Frog Modal -->
+                    <div id="add-frog-modal" class="gameover-overlay hidden">
+                        <div class="gameover-box">
+                            <h2>🥚 Adopt a 2nd Frog!</h2>
+                            <p>Give your new tank buddy a name and pick Boy or Girl:</p>
+                            <input type="text" id="input-frog2-name" class="modal-input"
+                                placeholder="e.g. Ruby, King Hop..." maxlength="16" />
+                            <div class="pill-group modal-pills" id="group-frog2-gender">
+                                <button type="button" class="pill-btn active" data-val="girl">♀️ Girl</button>
+                                <button type="button" class="pill-btn" data-val="boy">♂️ Boy</button>
+                            </div>
+                            <div class="modal-actions">
+                                <button id="btn-confirm-add-frog" class="start-btn">🥚 Place 2nd Egg!</button>
+                                <button id="btn-cancel-add-frog" class="small-btn">Cancel</button>
+                            </div>
+                        </div>
+                    </div>
 
-          <div class="stat-row">
-            <label>❤️ Health <span><span id="val-health">100%</span> <span id="health-status" class="status-tag healthy">Healthy</span></span></label>
-            <div class="bar-bg"><div id="bar-health" class="bar-fill health"></div></div>
-          </div>
-          <div class="stat-row">
-            <label>🍽️ Fullness <span id="val-hunger" class="stat-val">80%</span></label>
-            <div class="bar-bg"><div id="bar-hunger" class="bar-fill hunger"></div></div>
-          </div>
-          <div class="stat-row">
-            <label>💧 Moisture <span id="val-humidity" class="stat-val">80%</span></label>
-            <div class="bar-bg"><div id="bar-humidity" class="bar-fill humidity"></div></div>
-          </div>
-          <div class="stat-row">
-            <label>😊 Happiness <span id="val-happiness" class="stat-val">80%</span></label>
-            <div class="bar-bg"><div id="bar-happiness" class="bar-fill happiness"></div></div>
-          </div>
-          <div id="row-growth" class="stat-row">
-            <label>🌱 Growth <span id="val-growth" class="stat-val">0%</span></label>
-            <div class="bar-bg"><div id="bar-growth" class="bar-fill growth"></div></div>
-          </div>
-        </div>
+                    <!-- Game Over Overlay -->
+                    <div id="gameover-overlay" class="gameover-overlay hidden">
+                        <div class="gameover-box">
+                            <h2>💔 Oh no!</h2>
+                            <p id="death-reason">Your frog didn't survive.</p>
+                            <button id="btn-try-again" class="start-btn">↺ Rebuild Habitat & Try Again</button>
+                        </div>
+                    </div>
 
-        <!-- Speech History Card (Last 20 Messages) -->
-        <div id="panel-chatter" class="card hidden">
-          <h2>💬 Frog Chatter Log</h2>
-          <ul id="chatter-log" class="chatter-log"></ul>
-        </div>
+                    <!-- Sticker Book Modal -->
+                    <div id="sticker-modal" class="gameover-overlay hidden">
+                        <div class="gameover-box sticker-box">
+                            <h2>📖 Frog Sticker Book</h2>
+                            <div id="sticker-grid" class="sticker-grid"></div>
+                            <button id="btn-close-stickers" class="start-btn">Close</button>
+                        </div>
+                    </div>
+                </div>
 
-        <!-- Habitat Controls Card -->
-        <div id="panel-habitat" class="card">
-          <h2>🛠️ Tank Controls</h2>
+                <!-- Care Action Buttons -->
+                <div id="actions-bar" class="actions-bar disabled-bar">
+                    <button id="btn-feed" class="action-btn feed">
+                        <span class="icon">🦗</span>
+                        <span id="feed-label">Feed</span>
+                    </button>
+                    <button id="btn-mist" class="action-btn mist">
+                        <span class="icon">💦</span>
+                        <span id="mist-label">Mist Tank</span>
+                    </button>
+                    <button id="btn-clean" class="action-btn clean">
+                        <span class="icon">✨</span>
+                        <span>Clean</span>
+                    </button>
+                    <button id="btn-play" class="action-btn play">
+                        <span class="icon">❤️</span>
+                        <span id="play-label">Gentle Pat</span>
+                    </button>
+                </div>
 
-          <div id="setup-gender-row" class="pill-row">
-            <span class="pill-label">🐸 Frog 1:</span>
-            <div class="pill-group" id="group-gender">
-              <button type="button" class="pill-btn active" data-val="boy">♂️ Boy</button>
-              <button type="button" class="pill-btn" data-val="girl">♀️ Girl</button>
-            </div>
-          </div>
+                <div class="fun-btn-row">
+                    <button id="btn-trick" class="trick-btn" disabled>🎭 Silly Trick!</button>
+                    <button id="btn-frenzy" class="frenzy-btn" disabled>🪰 Bug Frenzy! <span
+                            id="frenzy-best"></span></button>
+                </div>
 
-          <div class="pill-row">
-            <span class="pill-label">🌊 Water:</span>
-            <div class="pill-group" id="group-waterType">
-              <button type="button" class="pill-btn" data-val="fresh">Fresh</button>
-              <button type="button" class="pill-btn" data-val="salt">Salt</button>
-            </div>
-          </div>
+                <!-- Live Habitat Report & Stage Tip -->
+                <div id="habitat-report" class="habitat-report hidden"></div>
+                <p id="stage-tip" class="tip-text">
+                    Tip: Tap the pond to send your frog swimming, or tap wild bugs to zap them with your tongue!
+                </p>
+            </section>
 
-          <div class="pill-row">
-            <span class="pill-label">🧱 Floor:</span>
-            <div class="pill-group" id="group-substrate">
-              <button type="button" class="pill-btn" data-val="soil">Soil</button>
-              <button type="button" class="pill-btn" data-val="moss">Moss</button>
-              <button type="button" class="pill-btn" data-val="gravel">Gravel</button>
-              <button type="button" class="pill-btn" data-val="sand">Sand</button>
-            </div>
-          </div>
+            <!-- RIGHT: STATS, CHATTER LOG & TANK CONTROLS -->
+            <aside class="side-panel">
+                <!-- Frog Stats Card -->
+                <div id="panel-stats" class="card hidden">
+                    <div class="stats-header">
+                        <h2>📊 Frog Stats</h2>
+                        <button id="btn-hat" class="small-btn hat-btn" title="Change Frog Hat">🎩 Hat</button>
+                    </div>
+                    <div id="frog-stats-tabs" class="frog-tabs hidden"></div>
+                    <div id="frog-mood-banner" class="mood-banner">😊 Feeling great!</div>
+                    <div id="craving-banner" class="craving-banner hidden"></div>
 
-          <div class="pill-row">
-            <span class="pill-label">⛰️ Ground:</span>
-            <div class="pill-group" id="group-groundLevel">
-              <button type="button" class="pill-btn" data-val="low">Low</button>
-              <button type="button" class="pill-btn" data-val="medium">Flat</button>
-              <button type="button" class="pill-btn" data-val="deep">Deep</button>
-              <button type="button" class="pill-btn active" data-val="slope">Slope (Land+Water)</button>
-            </div>
-          </div>
+                    <div class="stat-row">
+                        <label>❤️ Health <span><span id="val-health">100%</span> <span id="health-status"
+                                    class="status-tag healthy">Healthy</span></span></label>
+                        <div class="bar-bg">
+                            <div id="bar-health" class="bar-fill health"></div>
+                        </div>
+                    </div>
+                    <div class="stat-row">
+                        <label>🍽️ Fullness <span id="val-hunger" class="stat-val">80%</span></label>
+                        <div class="bar-bg">
+                            <div id="bar-hunger" class="bar-fill hunger"></div>
+                        </div>
+                    </div>
+                    <div class="stat-row">
+                        <label>💧 Moisture <span id="val-humidity" class="stat-val">80%</span></label>
+                        <div class="bar-bg">
+                            <div id="bar-humidity" class="bar-fill humidity"></div>
+                        </div>
+                    </div>
+                    <div class="stat-row">
+                        <label>😊 Happiness <span id="val-happiness" class="stat-val">80%</span></label>
+                        <div class="bar-bg">
+                            <div id="bar-happiness" class="bar-fill happiness"></div>
+                        </div>
+                    </div>
+                    <div id="row-growth" class="stat-row">
+                        <label>🌱 Growth <span id="val-growth" class="stat-val">0%</span></label>
+                        <div class="bar-bg">
+                            <div id="bar-growth" class="bar-fill growth"></div>
+                        </div>
+                    </div>
+                </div>
 
-          <div class="slider-group">
-            <label for="slider-waterLevel">📏 Water Level <span id="lbl-waterLevel" class="slider-val">Not set</span></label>
-            <input type="range" id="slider-waterLevel" min="0" max="4" step="1" value="2" />
-          </div>
+                <!-- Speech History Card (Last 20 Messages) -->
+                <div id="panel-chatter" class="card hidden">
+                    <h2>💬 Frog Chatter Log</h2>
+                    <ul id="chatter-log" class="chatter-log"></ul>
+                </div>
 
-          <div class="slider-group">
-            <label for="slider-waterTemp">🌡️ Water Temp <span id="lbl-waterTemp" class="slider-val">Not set</span></label>
-            <input type="range" id="slider-waterTemp" min="0" max="5" step="1" value="3" />
-          </div>
+                <!-- Habitat Controls Card -->
+                <div id="panel-habitat" class="card">
+                    <h2>🛠️ Tank Controls</h2>
 
-          <div class="slider-group">
-            <label for="slider-airTemp">💨 Air Temp <span id="lbl-airTemp" class="slider-val">Not set</span></label>
-            <input type="range" id="slider-airTemp" min="0" max="3" step="1" value="2" />
-          </div>
+                    <div id="setup-gender-row" class="pill-row">
+                        <span class="pill-label">🐸 Frog 1:</span>
+                        <div class="pill-group" id="group-gender">
+                            <button type="button" class="pill-btn active" data-val="boy">♂️ Boy</button>
+                            <button type="button" class="pill-btn" data-val="girl">♀️ Girl</button>
+                        </div>
+                    </div>
 
-          <div class="slider-group">
-            <label for="slider-light">☀️ Light Level <span id="lbl-light" class="slider-val">Not set</span></label>
-            <input type="range" id="slider-light" min="0" max="3" step="1" value="1" />
-          </div>
+                    <div class="pill-row">
+                        <span class="pill-label">🌊 Water:</span>
+                        <div class="pill-group" id="group-waterType">
+                            <button type="button" class="pill-btn" data-val="fresh">Fresh</button>
+                            <button type="button" class="pill-btn" data-val="salt">Salt</button>
+                        </div>
+                    </div>
 
-          <h3 class="sub-heading">🌿 Decor (Tap to add, drag in tank!)</h3>
-          <div id="decor-toggles" class="decor-toggles"></div>
+                    <div class="pill-row">
+                        <span class="pill-label">🧱 Floor:</span>
+                        <div class="pill-group" id="group-substrate">
+                            <button type="button" class="pill-btn" data-val="soil">Soil</button>
+                            <button type="button" class="pill-btn" data-val="moss">Moss</button>
+                            <button type="button" class="pill-btn" data-val="gravel">Gravel</button>
+                            <button type="button" class="pill-btn" data-val="sand">Sand</button>
+                        </div>
+                    </div>
 
-          <button id="btn-start-game" class="start-btn">🥚 Place Egg & Start!</button>
-        </div>
-      </aside>
-    </main>
-  </div>
+                    <div class="pill-row">
+                        <span class="pill-label">⛰️ Ground:</span>
+                        <div class="pill-group" id="group-groundLevel">
+                            <button type="button" class="pill-btn" data-val="low">Low</button>
+                            <button type="button" class="pill-btn" data-val="medium">Flat</button>
+                            <button type="button" class="pill-btn" data-val="deep">Deep</button>
+                            <button type="button" class="pill-btn active" data-val="slope">Slope (Land+Water)</button>
+                        </div>
+                    </div>
 
-  <!-- Load scripts in order: Text -> Art -> Habitat -> Events -> Main Game -->
-  <script src="text.js"></script>
-  <script src="art.js"></script>
-  <script src="habitat.js"></script>
-  <script src="events.js"></script>
-  <script src="script.js"></script>
+                    <div class="slider-group">
+                        <label for="slider-waterLevel">📏 Water Level <span id="lbl-waterLevel" class="slider-val">Not
+                                set</span></label>
+                        <input type="range" id="slider-waterLevel" min="0" max="4" step="1" value="2" />
+                    </div>
+
+                    <div class="slider-group">
+                        <label for="slider-waterTemp">🌡️ Water Temp <span id="lbl-waterTemp" class="slider-val">Not
+                                set</span></label>
+                        <input type="range" id="slider-waterTemp" min="0" max="5" step="1" value="3" />
+                    </div>
+
+                    <div class="slider-group">
+                        <label for="slider-airTemp">💨 Air Temp <span id="lbl-airTemp" class="slider-val">Not
+                                set</span></label>
+                        <input type="range" id="slider-airTemp" min="0" max="3" step="1" value="2" />
+                    </div>
+
+                    <div class="slider-group">
+                        <label for="slider-light">☀️ Light Level <span id="lbl-light" class="slider-val">Not
+                                set</span></label>
+                        <input type="range" id="slider-light" min="0" max="3" step="1" value="1" />
+                    </div>
+
+                    <h3 class="sub-heading">🌿 Decor (Tap to add, drag in tank!)</h3>
+                    <div id="decor-toggles" class="decor-toggles"></div>
+
+                    <button id="btn-start-game" class="start-btn">🥚 Place Egg & Start!</button>
+                </div>
+            </aside>
+        </main>
+    </div>
+
+    <!-- Load scripts in order: Text -> Art -> Habitat -> Events -> Main Game -->
+    <script src="text.js"></script>
+    <script src="art.js"></script>
+    <script src="habitat.js"></script>
+    <script src="events.js"></script>
+    <script src="physics.js"></script>
+    <script src="script.js"></script>
 </body>
 
 </html>

@@ -176,32 +176,6 @@ function getZoneRange(frog, wantSwim = false) {
   return [14, 86];
 }
 
-function moveFrog(idx, targetX) {
-  const f = state.frogs[idx];
-  if (!f) return;
-  const { container, art } = frogEls[idx];
-  const wasInWater = isSpotInWater(f.x);
-  const nowInWater = isSpotInWater(targetX);
-
-  art.classList.toggle("facing-left", targetX < f.x);
-  f.x = targetX;
-  container.style.left = targetX + "%";
-
-  if (nowInWater) {
-    const waterTop = Math.max(95, (WATER_HEIGHT_PX[state.habitat.waterLevel] || 180) - 55);
-    container.style.bottom = `${waterTop + (idx * 14)}px`;
-    if (!wasInWater && !STAGES[f.stage].needsAquatic) {
-      playSound(340, "sine", 0.14);
-      spawnFX("💦", 3, targetX);
-    }
-  } else {
-    container.style.bottom = `${getGroundHeightAt(targetX)}px`;
-    if (!STAGES[f.stage].needsAquatic) {
-      container.classList.remove("hop"); void container.offsetWidth; container.classList.add("hop");
-    }
-  }
-}
-
 // --- START GAME, ADOPT 2ND FROG & HATS ---
 document.getElementById("btn-start-game").addEventListener("click", () => {
   state.started = true; state.alive = true;
@@ -446,7 +420,7 @@ function updateUI() {
   cEl.classList.toggle("hidden", !state.craving);
   if (state.craving) cEl.textContent = state.craving.label;
 
-  // Render Frogs
+  // Render Frogs (physics.js handles x, y, and floating smoothly at 60fps)
   frogEls.forEach(({ container, art }, idx) => {
     const f = state.frogs[idx];
     const visible = state.started && Boolean(f);
@@ -455,20 +429,17 @@ function updateUI() {
 
     const mood = getFrogMood(idx);
     const inWater = isSpotInWater(f.x);
-    const fGround = getGroundHeightAt(f.x);
     const artKey = `${f.stage}-${mood}-${f.hat}-${f.gender}`;
-    if (art.dataset.artKey !== artKey) { art.dataset.artKey = artKey; art.innerHTML = getFrogSVG(f.stage, mood, f.hat, f.gender); }
+    if (art.dataset.artKey !== artKey) {
+      art.dataset.artKey = artKey;
+      art.innerHTML = getFrogSVG(f.stage, mood, f.hat, f.gender);
+    }
 
     container.classList.toggle("angry", mood === "angry");
-    container.classList.toggle("floating", inWater);
     container.classList.toggle("burrowed", f.burrowed && !inWater);
     container.classList.toggle("shedding", Boolean(f.shedding));
     container.classList.toggle("sick", f.health < 45);
     container.classList.toggle("selected-frog", state.frogs.length > 1 && idx === activeIdx);
-    container.style.left = f.x + "%";
-    container.style.bottom = inWater
-      ? `${Math.max(95, (WATER_HEIGHT_PX[h.waterLevel] || 180) - 55) + idx * 14}px`
-      : (f.burrowed ? `${Math.max(18, fGround - 36)}px` : `${fGround}px`);
   });
 
   // Header Names & Switcher Tabs
@@ -560,6 +531,7 @@ function loadState() {
 function resetGame() {
   state = structuredClone(DEFAULT_STATE);
   angryUntil = [0, 0]; lastDecorKey = "";
+  resetFrogPhysics();
   showMessage("Choose Boy or Girl and set the tank controls, then place your egg!");
   updateUI();
 }
@@ -893,4 +865,5 @@ document.getElementById("secret-tomato").addEventListener("click", () => {
 setupHabitatControls();
 setupEvents();
 startSnailLoop();
+startPhysicsLoop();
 updateUI();
