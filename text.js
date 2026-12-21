@@ -1,13 +1,23 @@
 // =========================================================
-// TEXT.JS — STAGES, CONTROLS, DECOR & HILARIOUS SPEECH
+// TEXT.JS — SHUFFLE BAG, STAGES, DECOR & MASSIVE SPEECH PACK
 // =========================================================
+
+// No-Repeat Shuffle Bag: cycles through EVERY joke before repeating!
+const _speechBags = {};
+function getSmartLine(key, arr) {
+  if (!arr || arr.length === 0) return "";
+  if (!_speechBags[key] || _speechBags[key].length === 0) {
+    _speechBags[key] = [...arr].sort(() => Math.random() - 0.5);
+  }
+  return _speechBags[key].pop();
+}
 
 const STAGES = [
   { name: "Egg", needsAquatic: true, feedLabel: "Warm Water", mistLabel: "Fresh Water", playLabel: "Sing Gently", tip: "Eggs need calm, warm freshwater (Moderate or Full level)." },
   { name: "Tadpole", needsAquatic: true, feedLabel: "Algae Flakes", mistLabel: "Bubbles", playLabel: "Watch Swim", tip: "Tadpoles swim in warm freshwater. Tap the pond to call them over!" },
-  { name: "Froglet", needsAquatic: false, feedLabel: "Fruit Flies", mistLabel: "Mist Tank", playLabel: "Hop Time", tip: "Your froglet has lungs! Use Slope ground so it can hop on the hill AND swim in the pond." },
-  { name: "Juvenile", needsAquatic: false, feedLabel: "Crickets", mistLabel: "Mist Tank", playLabel: "Burrow Play", tip: "Juveniles love burrowing into Soil or Moss on the hill—and zapping wild bugs!" },
-  { name: "Adult Tomato Frog", needsAquatic: false, feedLabel: "Earthworm", mistLabel: "Mist Tank", playLabel: "Puff & Boop", tip: "Fully grown! Raise an Adult Boy + Adult Girl together for a rare, hilarious surprise!" }
+  { name: "Froglet", needsAquatic: false, feedLabel: "Fruit Flies", mistLabel: "Mist Tank", playLabel: "Hop Time", tip: "Your froglet has lungs! Try Bug Frenzy or tap wild bugs to zap them!" },
+  { name: "Juvenile", needsAquatic: false, feedLabel: "Crickets", mistLabel: "Mist Tank", playLabel: "Burrow Play", tip: "Juveniles love burrowing into Soil or Moss—and fulfilling Cravings!" },
+  { name: "Adult Tomato Frog", needsAquatic: false, feedLabel: "Earthworm", mistLabel: "Mist Tank", playLabel: "Puff & Boop", tip: "Fully grown! Watch for Cravings, Shedding, Weather, and collect all 9 Stickers!" }
 ];
 
 const SLIDER_OPTIONS = {
@@ -132,9 +142,41 @@ const SPEECH_LINES = {
       "King of the Hill! Nobody touch my dirt!",
       "I have zero thoughts. Just vibes and earthworms.",
       "My doctor says I need more exercise. I blinked twice today.",
-      "Yes, I am judging you. Bring snacks to fix it."
+      "Yes, I am judging you. Bring snacks to fix it.",
+      "Fun fact: I am shaped like a cheeseburger.",
+      "I don't pay rent. I pay in cute blinking.",
+      "My spirit animal is a beanbag chair.",
+      "If I squint really hard, that rock looks like a giant cricket."
     ]
   ],
+  context: {
+    crown: ["Heavy is the head that wears the crown... mostly because I'm very round.", "Bow down, peasants! Bring royal earthworms!", "I am the Monarch of the Moss!"],
+    shades: ["Too cool for the pond. 😎", "The future's so bright, I gotta wear shades.", "Deal with it, human. 😎"],
+    party: ["Is it my birthday? Every day is my birthday!", "Where is the cricket cake?! 🎉"],
+    snail: ["That snail has been crossing the glass since Tuesday.", "Hey snail! Slow down, you're breaking the speed limit!"],
+    castle: ["My castle needs a moat. Oh wait, I have a pond!", "Guard the castle! No salad forks allowed!"],
+    dark: ["Ooh, spooky mode! Time for midnight frog shenanigans!", "Nighttime is my favorite! Bring on the fireflies!"]
+  },
+  shedding: [
+    "Ugh, my skin feels like a tight sweater... Mist me so I can shed!",
+    "I'm getting peely! A little mist will help me take off my old pajamas!",
+    "Shedding time! Spray me with mist so I can slip out of this hoodie!"
+  ],
+  shedDone: [
+    "*Gulp!* Ate my old skin! Tastes like... me! Don't judge, real frogs do it!",
+    "Ahhh, brand new shiny red paint job! And a free snack!",
+    "Shedding complete! I am now 100% fresh, glossy tomato!"
+  ],
+  cravingDone: [
+    "YES!! You read my tiny frog mind! ⭐⭐⭐⭐⭐",
+    "Best human in the universe! Craving officially crushed!",
+    "Woohoo! That hit the spot! *Happy frog wiggle*"
+  ],
+  weather: {
+    rain: ["🌧️ Ooh, a rainforest rainstorm! Free spa day!", "🌧️ Rain! Time to sing the song of my people: RIBBIT!"],
+    heatwave: ["🔥 Whew, a heatwave! Keep me misted or I'll turn into marinara!", "🔥 It's a scorcher! I'm heading for the pond!"],
+    fireflies: ["✨ Magical firefly night! Look at all the glowing lights!", "✨ Fireflies!! Are those spicy flying snacks?!"]
+  },
   thriving: [
     "This tank is 5 stars on Frog Yelp! ⭐⭐⭐⭐⭐",
     "Best human ever! I'd give you a hug, but I'm very round.",
@@ -205,15 +247,12 @@ const SPEECH_LINES = {
     "Mirror, mirror on the glass, who's the roundest frog of all?",
     "I feel 200% more important in this hat!"
   ],
-  twoFrogs: [
-    "{f1} and {f2} are having a staring contest. Nobody blinked yet!",
-    "{f1}: 'Stop copying me!' {f2}: 'Stop copying ME!'",
-    "{f1} and {f2} are plotting a great cricket heist.",
-    "{f2} just stole {f1}'s favorite hill spot!",
-    "{f1} and {f2} bumped noses and both puffed up!",
-    "{f1}: 'Race you to the pond!' {f2}: 'Too tired, let's nap instead.'",
-    "Double the frogs, double the tomato power! 🍅🍅",
-    "{f1}: 'Do I look red to you?' {f2}: 'Bro, we are literally tomatoes.'",
-    "{f1} and {f2} tried to share one brain cell. They lost it."
+  conversations: [
+    ["Hey {f2}, do I look like a tomato?", "Bro, we are literally named Tomato Frogs."],
+    ["{f2}, race you to the coconut!", "Too tired. Let's just sit here and blink."],
+    ["Psst {f2}... do you think the human has earthworms?", "Act cute and stare at them. Works every time."],
+    ["{f2}! You're sitting in my favorite dirt spot!", "Finders keepers! I'm a potato now."],
+    ["Hey {f2}, wanna hear my frog opera?", "Please no, the snail is still recovering from last time."],
+    ["{f2}, what's the meaning of life?", "Bug. Eat bug. Nap in dirt. Repeat."]
   ]
 };

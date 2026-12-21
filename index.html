@@ -23,6 +23,8 @@
         </button>
       </div>
       <div class="header-controls">
+        <button id="weather-badge" class="small-btn weather-btn hidden" title="Click to change weather">☀️ Sunny</button>
+        <button id="btn-stickers" class="small-btn sticker-btn hidden">📖 Stickers (<span id="sticker-count">0/9</span>)</button>
         <button id="btn-open-add-frog" class="small-btn add-frog-btn hidden">➕ Add 2nd Frog</button>
         <button id="mute-btn" class="small-btn" title="Toggle Sound">🔊</button>
         <button id="reset-btn" class="small-btn danger" title="Start Over">↺</button>
@@ -83,6 +85,15 @@
               <button id="btn-try-again" class="start-btn">↺ Rebuild Habitat & Try Again</button>
             </div>
           </div>
+
+          <!-- Sticker Book Modal -->
+          <div id="sticker-modal" class="gameover-overlay hidden">
+            <div class="gameover-box sticker-box">
+              <h2>📖 Frog Sticker Book</h2>
+              <div id="sticker-grid" class="sticker-grid"></div>
+              <button id="btn-close-stickers" class="start-btn">Close</button>
+            </div>
+          </div>
         </div>
 
         <!-- Care Action Buttons -->
@@ -105,9 +116,10 @@
           </button>
         </div>
 
-        <button id="btn-trick" class="trick-btn" disabled>
-          🎭 Make Frog Do a Silly Trick!
-        </button>
+        <div class="fun-btn-row">
+          <button id="btn-trick" class="trick-btn" disabled>🎭 Silly Trick!</button>
+          <button id="btn-frenzy" class="frenzy-btn" disabled>🪰 Bug Frenzy! <span id="frenzy-best"></span></button>
+        </div>
 
         <!-- Live Habitat Report & Stage Tip -->
         <div id="habitat-report" class="habitat-report hidden"></div>
@@ -126,6 +138,7 @@
           </div>
           <div id="frog-stats-tabs" class="frog-tabs hidden"></div>
           <div id="frog-mood-banner" class="mood-banner">😊 Feeling great!</div>
+          <div id="craving-banner" class="craving-banner hidden"></div>
 
           <div class="stat-row">
             <label>❤️ Health <span><span id="val-health">100%</span> <span id="health-status" class="status-tag healthy">Healthy</span></span></label>
@@ -224,10 +237,11 @@
     </main>
   </div>
 
-  <!-- Load scripts in order: Text -> Art -> Habitat -> Main Game -->
+  <!-- Load scripts in order: Text -> Art -> Habitat -> Events -> Main Game -->
   <script src="text.js"></script>
   <script src="art.js"></script>
   <script src="habitat.js"></script>
+  <script src="events.js"></script>
   <script src="script.js"></script>
 </body>
 
