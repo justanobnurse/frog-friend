@@ -236,6 +236,7 @@ function setupHabitatControls() {
       el.classList.add("snail-shy");
       playSound(290, "sine", 0.1);
       showMessage("🐌 *Boop!* The Tank Snail ducked into its shell!");
+      unlockSticker("snail_boop");
       setTimeout(() => el.classList.remove("snail-shy"), 2200);
     } else if (id === "castle") {
       state.frogs.forEach(f => { f.happiness = clamp(f.happiness + 4); });
@@ -253,6 +254,7 @@ function setupHabitatControls() {
         playSound(700, "triangle", 0.16);
         spawnFX("🪲", 3, xPct);
         showMessage("✨ SECRET: You found a shiny Golden Beetle hiding underneath!");
+        unlockSticker("beetle"); // <-- Add this line!
         updateUI();
       } else if (roll < 0.65 && typeof spawnWildBug === "function") {
         playSound(520, "sine", 0.1);
