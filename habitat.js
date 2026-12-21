@@ -92,13 +92,14 @@ function evaluateHabitat(frog) {
     issues.push("Light is too bright—try Dim or Moderate.");
   }
 
-  if (state.dirtSpots.length >= 16) {
-    healthDelta -= 3;
+  // Very forgiving dirt: frogs complain first, health only drops once tank turns murky green!
+  if (state.dirtSpots.length >= 30) {
+    healthDelta -= 2.5;
     happinessDelta -= 3;
-    issues.push("The tank is super dirty! Swipe over the grime or press Clean.");
-  } else if (state.dirtSpots.length >= 10) {
-    happinessDelta -= 1.5;
-    issues.push("Dirt is building up—swipe across the glass to scrub it!");
+    issues.push("The tank has turned murky green! Clean it before the frogs get sick.");
+  } else if (state.dirtSpots.length >= 20) {
+    happinessDelta -= 1;
+    issues.push("Algae & grime are starting to tint the tank green—give it a scrub soon!");
   }
 
   if (h.decor.some(d => d.type === "moss")) happinessDelta += 1;
@@ -215,6 +216,7 @@ function setupHabitatControls() {
       el.classList.add("hide-peek");
       playSound(320, "triangle", 0.1);
       showMessage("🥥 *Knock knock!* Mysterious glowing eyes peeked out of the Coconut Hide!");
+      unlockSticker("coconut_knock");
       setTimeout(() => el.classList.remove("hide-peek"), 2400);
     } else if (id === "fern" || id === "moss") {
       el.classList.remove("decor-rustle");
@@ -254,7 +256,7 @@ function setupHabitatControls() {
         playSound(700, "triangle", 0.16);
         spawnFX("🪲", 3, xPct);
         showMessage("✨ SECRET: You found a shiny Golden Beetle hiding underneath!");
-        unlockSticker("beetle"); // <-- Add this line!
+        unlockSticker("beetle");
         updateUI();
       } else if (roll < 0.65 && typeof spawnWildBug === "function") {
         playSound(520, "sine", 0.1);
@@ -307,6 +309,7 @@ function renderDecorToggles() {
         left: newLeft,
         bottom: newBottom
       });
+      if (state.habitat.decor.length >= 5) unlockSticker("decorator");
       playSound(520, "triangle", 0.08);
       updateUI();
     });
@@ -395,7 +398,7 @@ function startSnailLoop() {
       const curX = parseFloat(snailEl.style.left) || 46;
       const curY = parseFloat(snailEl.style.bottom) || 72;
 
-      if (state.dirtSpots.length < 20 && Math.random() < 0.55) {
+      if (state.dirtSpots.length < 36 && Math.random() < 0.22) {
         state.dirtSpots.push({
           id: Date.now() + Math.random(),
           type: "slime",

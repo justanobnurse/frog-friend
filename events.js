@@ -11,7 +11,13 @@ const STICKERS = [
   { id: "shed_helper", icon: "🧥", name: "Hoodie Helper", desc: "Mist a shedding frog." },
   { id: "craving", icon: "⭐", name: "5-Star Chef", desc: "Fulfill a Frog Craving." },
   { id: "party", icon: "🎩", name: "Party Animal", desc: "Find the Tomato Party." },
-  { id: "swarm", icon: "🐸", name: "Swarm Survivor", desc: "Witness a Froglet Swarm." }
+  { id: "swarm", icon: "🐸", name: "Swarm Survivor", desc: "Witness a Froglet Swarm." },
+  { id: "firefly_belly", icon: "💡", name: "Belly Lantern", desc: "Feed a frog a glowing firefly." },
+  { id: "decorator", icon: "🌿", name: "Jungle Designer", desc: "Place 5+ decor items in the tank." },
+  { id: "two_frogs", icon: "👯", name: "Double Trouble", desc: "Adopt a 2nd frog buddy." },
+  { id: "coconut_knock", icon: "🥥", name: "Who's There?", desc: "Knock on the Coconut Hide." },
+  { id: "grown_up", icon: "🍅", name: "Mighty Tomato", desc: "Raise a frog to Adult stage." },
+  { id: "scrub_master", icon: "🫧", name: "Sparkle Squad", desc: "Clean a murky green tank." }
 ];
 
 const CRAVING_POOL = [
@@ -99,12 +105,7 @@ function updateWeatherTick() {
       if (!isSpotInWater(f.x)) f.humidity = clamp(f.humidity - 1.4);
     });
   } else if (state.weather === "fireflies") {
-    const ff = document.createElement("div");
-    ff.className = "firefly";
-    ff.style.left = (10 + Math.random() * 80) + "%";
-    ff.style.bottom = (180 + Math.random() * 340) + "px";
-    fxLayer.appendChild(ff);
-    setTimeout(() => ff.remove(), 3500);
+    spawnFirefly();
   }
 }
 
@@ -158,10 +159,10 @@ function startBugFrenzy() {
   if (btn) btn.disabled = true;
   showMessage("🪰⚡ BUG FRENZY! Tap as many bugs as you can in 15 seconds!!");
 
-  for (let i = 0; i < 14; i++) {
+  for (let i = 0; i < 30; i++) {
     setTimeout(() => {
       if (state.alive) spawnWildBug(true);
-    }, i * 950);
+    }, i * 460);
   }
 
   setTimeout(() => {

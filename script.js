@@ -52,11 +52,13 @@ let angryUntil = [0, 0];
 let pokeCounts = [0, 0];
 let pokeTimers = [null, null];
 let playCooldownUntil = 0;
+let bellyGlowTimers = [null, null];
 
 // --- DOM REFERENCES ---
 const tankEl = document.getElementById("tank");
 const waterLayer = document.getElementById("water-layer");
 const lightOverlay = document.getElementById("light-overlay");
+const grimeOverlay = document.getElementById("grime-overlay");
 const substrateLayer = document.getElementById("substrate-layer");
 const decorLayer = document.getElementById("decor-layer");
 const dirtLayer = document.getElementById("dirt-layer");
@@ -114,7 +116,7 @@ function getMoodStatusText(idx) {
   if (f.health < 45) return { text: "🤒 Sick! Check habitat issues", cls: "mood-warn" };
   if (f.hunger < 30) return { text: "🍽️ Hangry! Wants snacks!", cls: "mood-warn" };
   if (f.humidity < 30) return { text: "🏜️ Crispy & dry! Needs mist!", cls: "mood-warn" };
-  if (state.dirtSpots.length >= 10) return { text: "🧼 Grossed out by tank grime", cls: "mood-warn" };
+  if (state.dirtSpots.length >= 22) return { text: "🧼 Grossed out by tank grime", cls: "mood-warn" };
   if (isSpotInWater(f.x)) return { text: "🏊 Chilling in the pond spa", cls: "mood-great" };
   if (f.burrowed) return { text: "⛰️ Cozy & burrowed in the hill", cls: "mood-great" };
   if (f.health >= 80 && f.happiness >= 75) return { text: "✨ Thriving & super happy!", cls: "mood-great" };
@@ -230,6 +232,7 @@ document.getElementById("btn-confirm-add-frog").addEventListener("click", () => 
   addFrogModal.classList.add("hidden");
   playSound(660, "triangle", 0.2); spawnFX("🥚", 5, 28);
   showMessage(`🎉 Welcome ${name}! ${state.frogs[0].name} has a new tank buddy!`);
+  unlockSticker("two_frogs");
   updateUI();
 });
 
@@ -257,6 +260,7 @@ function growFrog(idx, amount) {
     setTimeout(() => playSound(784, "triangle", 0.22), 160);
     spawnFX("🎉", 6, f.x);
     showMessage(`🎉 ${f.name} evolved into a ${STAGES[f.stage].name}!`);
+    if (f.stage === STAGES.length - 1) unlockSticker("grown_up");
     if (f.stage === 2 && state.habitat.groundLevel === "slope") moveFrog(idx, 62 + idx * 14);
   }
 }
@@ -353,6 +357,7 @@ document.getElementById("btn-clean").addEventListener("click", () => {
   if (!state.started || !state.alive) return;
   const cleaned = state.dirtSpots.length;
   if (cleaned === 0) { playSound(360, "sine", 0.08); showMessage("The tank is already sparkling clean! ✨"); return; }
+  if (cleaned >= 22) unlockSticker("scrub_master");
   state.dirtSpots = [];
   state.frogs.forEach(f => { f.happiness = clamp(f.happiness + Math.min(15, cleaned * 3)); f.health = clamp(f.health + Math.min(6, cleaned)); });
   playSound(580, "triangle", 0.12); spawnFX("✨", 6);
@@ -410,6 +415,8 @@ function updateUI() {
 
   waterLayer.className = `water-layer ${h.waterLevel ? `water-${h.waterLevel}` : "water-none"} ${h.waterTemp ? `wtemp-${h.waterTemp}` : ""} ${h.waterType === "salt" ? "water-salt" : ""}`.trim();
   lightOverlay.className = h.light ? `light-overlay light-${h.light}` : "light-overlay";
+  const grimeLevel = Math.max(0, Math.min(1, (state.dirtSpots.length - 15) / 16));
+  if (grimeOverlay) grimeOverlay.style.opacity = grimeLevel.toFixed(2);
   substrateLayer.className = `substrate-layer sub-${h.substrate || "soil"} ground-${h.groundLevel || "slope"}`;
 
   renderDecorIfChanged(); renderDecorToggles(); renderDirt(); renderClutch(); renderChatterLog(); renderStickerBook();
@@ -500,6 +507,9 @@ function updateUI() {
     document.getElementById("play-label").textContent = activeStage.playLabel;
     document.getElementById("stage-tip").textContent = activeStage.tip;
   } else document.getElementById("stage-badge").textContent = "Setup: Build Habitat";
+
+  const growthRow = document.getElementById("row-growth");
+  if (growthRow) growthRow.classList.toggle("hidden", activeFrog.stage >= STAGES.length - 1);
 
   const growthDisplay = activeFrog.stage === STAGES.length - 1 ? 100 : activeFrog.growth;
   [["health", activeFrog.health], ["hunger", activeFrog.hunger], ["humidity", activeFrog.humidity], ["happiness", activeFrog.happiness], ["growth", growthDisplay]].forEach(([key, val]) => {
@@ -600,7 +610,7 @@ setInterval(() => {
     }
   });
 
-  if (state.dirtSpots.length < 20 && Math.random() < 0.25) {
+  if (state.dirtSpots.length < 36 && Math.random() < 0.11) {
     const hasLand = state.frogs.some(f => !STAGES[f.stage].needsAquatic);
     if (hasLand && Math.random() < 0.32) {
       const px = 48 + Math.random() * 38;
@@ -611,11 +621,12 @@ setInterval(() => {
   }
 
   if (!frenzyActive && Math.random() < 0.16 && !fxLayer.querySelector(".wild-bug") && state.frogs.some(f => f.stage >= 2)) spawnWildBug(false);
-  if ((h.light === "dark" || h.light === "dim") && Math.random() < 0.45) {
-    const ff = document.createElement("div"); ff.className = "firefly";
-    ff.style.left = (10 + Math.random() * 80) + "%"; ff.style.bottom = (180 + Math.random() * 300) + "px";
-    fxLayer.appendChild(ff); setTimeout(() => ff.remove(), 3500);
+
+  // Magical Edible Fireflies in Dim / Dark Light!
+  if ((h.light === "dark" || h.light === "dim") && Math.random() < 0.5) {
+    spawnFirefly();
   }
+
   if (h.waterTemp === "boiling" && h.waterLevel !== "none") spawnFX("♨️", 2);
   if (h.waterTemp === "frozen" && h.waterLevel !== "none") spawnFX("❄️", 2);
 
@@ -664,10 +675,65 @@ function spawnWildBug(isFrenzy = false) {
   setTimeout(() => { if (bug.parentNode) bug.remove(); }, isFrenzy ? 3800 : 8500);
 }
 
+// --- EDIBLE FIREFLIES (GLOW INSIDE THE FROG'S BELLY!) ---
+const FIREFLY_LINES = [
+  "*Gulp!* Whoa... my tummy is a nightlight now! ✨",
+  "Spicy glowing snack! I'm basically a lantern! 💡",
+  "Look! I ate a firefly and now my belly is glowing!",
+  "Bzzzt! That bug tastes like sparkles! ✨",
+  "No flashlight needed—I AM the flashlight! 🔦"
+];
+
+function spawnFirefly() {
+  const ff = document.createElement("div");
+  ff.className = "firefly";
+  const fx = 12 + Math.random() * 76;
+  ff.style.left = fx + "%";
+  ff.style.bottom = (210 + Math.random() * 290) + "px";
+  ff.title = "Tap to zap this glowing firefly!";
+
+  ff.addEventListener("click", (e) => {
+    e.stopPropagation();
+    let idx = state.selectedFrog;
+    if (!state.frogs[idx] || state.frogs[idx].stage < 2) {
+      idx = state.frogs.findIndex(f => f.stage >= 2);
+    }
+    if (idx === -1) return;
+
+    const f = state.frogs[idx];
+    f.burrowed = false;
+    const tankRect = tankEl.getBoundingClientRect();
+    const ffRect = ff.getBoundingClientRect();
+    playSound(760, "sine", 0.14);
+
+    shootTongue(idx, (ffRect.left + ffRect.width / 2) - tankRect.left, (ffRect.top + ffRect.height / 2) - tankRect.top, () => {
+      ff.remove();
+      f.hunger = clamp(f.hunger + 8);
+      f.happiness = clamp(f.happiness + 10);
+      spawnFX("✨", 3, fx);
+
+      // Make the frog's belly glow for 5.5 seconds!
+      frogEls[idx].container.classList.add("belly-glow");
+      clearTimeout(bellyGlowTimers[idx]);
+      bellyGlowTimers[idx] = setTimeout(() => {
+        frogEls[idx].container.classList.remove("belly-glow");
+      }, 5500);
+
+      showMessage(`${f.name}: "${getSmartLine("fireflyEat", FIREFLY_LINES)}"`);
+      unlockSticker("firefly_belly");
+      checkCravingAction("snack");
+      updateUI();
+    });
+  });
+
+  fxLayer.appendChild(ff);
+  setTimeout(() => { if (ff.parentNode) ff.remove(); }, 5500);
+}
+
 // --- GLASS TAP, POKING, ROAMING & TRICKS ---
 tankEl.addEventListener("click", (e) => {
   if (!state.started || !state.alive || justDragged) return;
-  if (e.target.closest(".frog-container, .dirt-spot, .dirt-splotch, .decor-item, .wild-bug, .gameover-overlay")) return;
+  if (e.target.closest(".frog-container, .dirt-spot, .dirt-splotch, .decor-item, .wild-bug, .firefly, .gameover-overlay")) return;
   const rect = tankEl.getBoundingClientRect();
   const tapX = Math.max(10, Math.min(90, ((e.clientX - rect.left) / rect.width) * 100));
   const tappedWater = isSpotInWater(tapX);
@@ -778,7 +844,7 @@ setInterval(() => {
   if (f.health < 45 || Date.now() < angryUntil[state.selectedFrog]) return;
 
   if (f.shedding) return showMessage(`${f.name}: "${getSmartLine("shedding", SPEECH_LINES.shedding)}"`);
-  if (state.dirtSpots.length >= 10) return showMessage(`${f.name}: "${getSmartLine("dirty", SPEECH_LINES.dirty)}"`);
+  if (state.dirtSpots.length >= 16) return showMessage(`${f.name}: "${getSmartLine("dirty", SPEECH_LINES.dirty)}"`);
   if (f.humidity < 35) return showMessage(`${f.name}: "${getSmartLine("dry", SPEECH_LINES.dry)}"`);
   if (f.hunger < 35) return showMessage(`${f.name}: "${getSmartLine("hungry", SPEECH_LINES.hungry)}"`);
 
